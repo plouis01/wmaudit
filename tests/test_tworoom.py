@@ -168,6 +168,13 @@ def test_walking_straight_takes_only_images(protocol):
     np.testing.assert_array_equal(rollout(bench, StraightFromImages()), rollout(bench, Straight()))
 
 
+def test_lewm_solves_tasks_that_walking_straight_fails():
+    benches, tables = zip(*map(wm_eval, WM_EVAL))
+    failed, published = ~np.concatenate([rollout(bench, Straight()) for bench in benches]), np.concatenate(tables)
+    solved = [published[name][failed].sum() for name in ("lewm_solved", "random_solved")]
+    assert (failed.sum(), *solved) == (132, 36, 0)
+
+
 def test_what_lewm_finds_hard():
     """Distance, not the wall: how many tasks LeWM solves of all, by distance, in the same room and in the other one."""
     benches, tables = zip(*map(wm_eval, WM_EVAL))

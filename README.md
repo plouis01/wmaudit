@@ -63,6 +63,8 @@ random actions solved there, and how many the other policies solve on the same t
 
 - **LeWM does worse than walking straight,** in all three sets (p < 0.01). Images are enough for that, too: with
   positions read off the images, as the centre of the red dot, walking straight solves exactly the same tasks.
+- **But LeWM does more than walk straight.** It solves 36 of the 132 tasks that walking straight fails. Random actions
+  solve none of those.
 - **Harder goals do not rule out memory.** They bring walking straight down, but a lookup that sees true positions still
   solves almost everything. A position has only two coordinates, and 920,809 recorded frames leave no gaps.
 

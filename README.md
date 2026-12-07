@@ -19,24 +19,68 @@ means little on its own.
 
 Give it published scores as well, and it tests every model against these policies.
 
+This is version 0.1. It comes with one real benchmark, Grid9.
+
+## Grid9
+
+[Grid9](https://github.com/HappyFox001/CleanJepa) is CleanJepa's suite of six 9x9 grid worlds. Seven models have
+published scores on it, one of them with two planners, which makes eight scores per level. On five of the six levels,
+none of those scores is clearly better than a lookup that copies recorded moves by comparing images:
+
+| Level | Random moves | Lookup, images | Lookup, true state | Best model | Scores clearly below / above the image lookup |
+| --- | ---: | ---: | ---: | --- | ---: |
+| L0 empty | 12% | 100% | 100% | 88% (DINO-WM) | 8 / 0 |
+| L1 maze | 19% | 99.6% | 100% | 72% (INTACT, CEM) | 8 / 0 |
+| L2 distractors | 19% | 24% | 100% | 62% (DINO-WM) | 1 / 1 |
+| L3 pushing | 5% | 69% | 88% | 56% (INTACT, CEM) | 7 / 0 |
+| L4 random slips | 10% | 90% | 91% | 86% (LpWM; INTACT, direct) | 2 / 0 |
+| L5 hidden wind | 29% | 99.9% | 99.9% | 100% (INTACT, direct) | 7 / 0 |
+
+Random moves and lookups ran on 1,000 fresh tasks per level, the models on CleanJepa's 50. "Clearly" means p < 0.05 in
+an exact test, corrected for all 48 comparisons. The 10% for random moves on L4 is an unlucky draw: the exact chance on
+those tasks is 13%.
+
+- **Memory is enough because the worlds are small and the goals are near.** A board has at most 81 cells, goals are 12
+  random moves away, and the training data has 60,000 frames. It contains a solution to over 99% of tasks on every level
+  except L3 (61%).
+- **Less data would not fix that.** With 10 episodes instead of 1,000, the true-state lookup still solves 65% to 88% on
+  every level except L3, where it falls from 88% to 16%.
+- **More distant goals would, on three levels.** With goals at least 12 cells away (L3: 5), the image lookup falls to
+  15% on L1, 23% on L3 and 19% on L4, while a perfect planner still solves at least 97%. L0 (83%) and L5 (99%) stay easy
+  to copy. The lookup's numbers here come from the script in [drafts/cleanjepa-issue.md](drafts/cleanjepa-issue.md), not
+  from the report.
+- **L2 is the exception.** Its flicker and drifting square defeat the image lookup. DINO-WM clearly beats it, and is the
+  only model there that is clearly better than random moves.
+- **50 tasks are few.** Two models must differ by about 28 points to be told apart reliably. Seeing a 10-point
+  difference takes 392 tasks each.
+
+This does not show that the models memorise, or that Grid9 is a bad benchmark. Grid9 is a small diagnostic, it draws
+fresh tasks, its notes say how noisy 50 tasks are, and each model was trained once per level, for 10 epochs. It does
+show that a score on Grid9 cannot yet tell planning from memory. The full report is in
+[reports/grid9.md](reports/grid9.md).
+
 ## Use it
 
 You need Python 3.10 or later. In this folder:
 
 ```bash
-pip install -e .
+pip install -e ".[grid9]"
 ```
 
 ```bash
-wmaudit locks
+wmaudit grid9-l0
 ```
 
-That prints a report on `locks`, a toy benchmark whose right answers are known in advance.
+This command wrote the full report. On an Apple M2, it takes about 10 minutes:
+
+```bash
+wmaudit grid9 --sizes 10 20 50 100 200 500 --scores scores/grid9-cleanjepa-2026-12-06.json --out reports/grid9
+```
 
 A file of published scores says how many tasks each model solved:
 
 ```json
-{"tasks": 50, "solved": {"locks": {"my model": 16, "another model": 44}}}
+{"tasks": 50, "solved": {"grid9-l0": {"LeWM": 16, "DINO-WM": 44}}}
 ```
 
 ## The lookup
@@ -106,12 +150,40 @@ wmaudit mine:Point
 The audit even finds a flaw in this example: about 1% of its tasks start at their goal. Three optional methods add to
 the report: `rest_actions` for a do-nothing score, `straight_actions` for walking straight at the goal and
 `best_actions` for the ceiling. See [benchmark.py](src/wmaudit/benchmark.py) for the interface and
-[locks.py](src/wmaudit/benchmarks/locks.py) for a small example.
+[grid9.py](src/wmaudit/benchmarks/grid9.py) for a real adapter.
+
+## Score your own model
+
+Wrap it in a class with two methods, and it gets the same tasks as the reference policies. This one does nothing yet:
+
+```python
+from functools import partial
+
+from wmaudit import audit
+from wmaudit.benchmarks.grid9 import Grid9
+
+
+class MyModel:
+    def start(self, bench):
+        """Called once per run, after the tasks are reset."""
+        self.goals = bench.tasks.goal_frames()  # (50, 3, 72, 72) uint8 images. Encode them here.
+
+    def act(self, bench, active, steps_left):
+        """Return one move per task. Tasks that are no longer `active` are ignored."""
+        frames = bench.tasks.render()  # (50, 3, 72, 72) uint8 images of the current states.
+        return bench.rest_actions()  # (50, 2) moves. Plan from `frames` to `self.goals` here.
+
+
+result = audit(partial(Grid9, "l0"), seeds=range(1000, 21000, 1000), policies={"my model": MyModel()})
+for policy in result.solved:
+    print(f"{policy}: {result.rate(policy):.1%}")
+```
 
 ## Limits
 
 - The lookup is one simple kind of memory. A high score proves that memory is enough; a low score does not prove that it
-  is not.
+  is not. The `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell), so noise in the image
+  defeats it.
 - Intervals cover the luck of drawing tasks, not the luck of training a model. Most published scores come from one
   training run.
 - The limits that raise a flag are judgement calls. They are at the top of [audit.py](src/wmaudit/audit.py).
@@ -128,4 +200,4 @@ the report: `rest_actions` for a do-nothing score, `straight_actions` for walkin
 
 ## Licence
 
-Not chosen yet.
+Not chosen yet. `src/wmaudit/benchmarks/cleanjepa_grid9` and the Grid9 scores come from CleanJepa (MIT).

@@ -11,6 +11,8 @@ requires-python = ">=3.10"
 dependencies = ["numpy>=1.24"]
 
 [project.optional-dependencies]
+# Pinned: the adapter reads attributes of CleanJepa's planning world that are not a documented API.
+grid9 = ["cleanjepa==0.3.1"]
 test = ["pytest>=7"]
 
 [project.scripts]
@@ -19,6 +21,9 @@ wmaudit = "wmaudit.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"wmaudit.benchmarks.cleanjepa_grid9" = ["LICENSE"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 markers = ["slow: takes minutes. Run these tests with `pytest -m slow`."]
@@ -26,6 +31,7 @@ addopts = "-m 'not slow'"
 
 [tool.ruff]
 line-length = 120
+extend-exclude = ["src/wmaudit/benchmarks/cleanjepa_grid9/grid9_env.py"]  # An unmodified copy.
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]

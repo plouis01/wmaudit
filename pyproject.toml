@@ -23,6 +23,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "wmaudit.benchmarks.cleanjepa_grid9" = ["LICENSE"]
+"wmaudit.benchmarks.lewm_tworoom" = ["LICENSE", "recording.npz"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

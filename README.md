@@ -3,7 +3,9 @@
 **Find out what a world-model benchmark really measures.**
 
 World models such as LeWM and DINO-WM are scored by how often they reach a goal in a small simulated world. That number
-means little on its own.
+means little on its own. In the Two-Room world, LeWM's paper shows 87% for LeWM and 0% for random actions. But random
+actions solve 25% of those tasks, walking straight at the goal as if there were no wall solves 92%, and copying actions
+from the training data solves all of them.
 
 `wmaudit` runs policies that learn nothing on the same tasks, and answers:
 
@@ -19,7 +21,64 @@ means little on its own.
 
 Give it published scores as well, and it tests every model against these policies.
 
-This is version 0.1. It comes with one real benchmark, Grid9.
+This is version 0.1. It comes with two real benchmarks, Two-Room and Grid9.
+
+## Two-Room
+
+The simplest of [LeWM](https://github.com/lucas-maes/le-wm)'s four worlds is two rooms joined by a door. A task starts
+at a random frame of the training data, and its goal is where the agent was 25 steps later. Getting within 16 pixels of
+that point in 50 steps counts as solved.
+
+| Policy | Solved |
+| --- | ---: |
+| Do nothing | 10% |
+| Random actions | 25% |
+| Straight to the goal, as if there were no wall | 92% |
+| Lookup, images | 100% |
+| Lookup, images, without the episode that the task was cut from | 100% |
+| Lookup, images, with 100 of the 10,000 episodes | 99% |
+| LeWM (published) | 87% |
+| PLDM (published) | 97% |
+| DINO-WM, GCBC, GCIQL and GCIVL (published) | 100% |
+
+The reference policies ran on 1,000 tasks drawn the way LeWM draws them, the models on LeWM's 50.
+
+- **Few tasks take planning.** In three out of four, the start and the goal are in the same room. No published score is
+  clearly better than walking straight at the goal: 50 tasks are too few to tell 100% from 92%.
+- **Memory is enough.** Every task is cut from a training episode, but the lookup does not need that episode. The other
+  9,999 show it the way as well. LeWM scores clearly below the lookup.
+- **Random actions cannot score 0%,** as they do in the paper's figure. Three of LeWM's 50 tasks are solved by any first
+  step. On average, random actions solve 26% of the 50, as [a user of LeWM
+  reported](https://github.com/lucas-maes/le-wm/issues/101).
+
+50 tasks are too few to compare LeWM with walking straight. But [wm-eval](https://github.com/omelas-tech/wm-eval) ran
+LeWM's released model on three sets of 200 new tasks, and published how each of them went. This is how many LeWM and
+random actions solved there, and how many the other policies solve on the same tasks:
+
+| Goals | Random actions | LeWM | Straight to the goal | Lookup, images | Lookup, true positions |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 25 steps ahead, as in LeWM's evaluation | 47 | 165 | 190 | 200 | 200 |
+| 50 steps ahead, with a budget of 100 | 25 | 122 | 151 | 199 | 200 |
+| Anywhere in the two rooms, with a budget of 100 | 16 | 68 | 127 | 162 | 197 |
+
+- **LeWM does worse than walking straight,** in all three sets (p < 0.01). Images are enough for that, too: with
+  positions read off the images, as the centre of the red dot, walking straight solves exactly the same tasks.
+- **Harder goals do not rule out memory.** They bring walking straight down, but a lookup that sees true positions still
+  solves almost everything. A position has only two coordinates, and 920,809 recorded frames leave no gaps.
+
+What LeWM finds hard is distance, not the wall. A single score hides that. Over all three sets, LeWM solves:
+
+| Distance to the goal | Goal in the same room | Goal in the other room |
+| --- | ---: | ---: |
+| Less than 40 pixels | 110 of 112 | 25 of 26 |
+| 40 to 80 pixels | 120 of 175 | 68 of 92 |
+| More than 80 pixels | 13 of 65 | 19 of 130 |
+
+Walking straight solves every task whose goal is in the same room.
+
+This does not show that the models memorise, or that they cannot plan. LeWM's paper calls Two-Room its simplest world
+and reports three others. But a score on Two-Room cannot tell planning from walking straight, or from memory. The full
+report is in [reports/tworoom.md](reports/tworoom.md).
 
 ## Grid9
 
@@ -64,6 +123,20 @@ show that a score on Grid9 cannot yet tell planning from memory. The full report
 You need Python 3.10 or later. In this folder:
 
 ```bash
+pip install -e .
+```
+
+```bash
+wmaudit tworoom --runs 2
+```
+
+That prints a report on 100 tasks of Two-Room in about a minute. There is nothing to download: LeWM's 12.8 GB of
+training data fit in 3.4 MB here, because the positions and images can be computed from the actions. For other goals and
+budgets, put both in the name: `tworoom-50-100` has goals 50 steps ahead and a budget of 100 steps.
+
+Grid9 needs CleanJepa as well:
+
+```bash
 pip install -e ".[grid9]"
 ```
 
@@ -71,7 +144,11 @@ pip install -e ".[grid9]"
 wmaudit grid9-l0
 ```
 
-This command wrote the full report. On an Apple M2, it takes about 10 minutes:
+These commands wrote the two full reports. On an Apple M2, the first takes about an hour and the second 10 minutes:
+
+```bash
+wmaudit tworoom tworoom-50-100 tworoom-75-150 --sizes 10 30 100 300 1000 --scores scores/tworoom-lewm-paper.json --out reports/tworoom
+```
 
 ```bash
 wmaudit grid9 --sizes 10 20 50 100 200 500 --scores scores/grid9-cleanjepa-2026-12-06.json --out reports/grid9
@@ -150,7 +227,7 @@ wmaudit mine:Point
 The audit even finds a flaw in this example: about 1% of its tasks start at their goal. Three optional methods add to
 the report: `rest_actions` for a do-nothing score, `straight_actions` for walking straight at the goal and
 `best_actions` for the ceiling. See [benchmark.py](src/wmaudit/benchmark.py) for the interface and
-[grid9.py](src/wmaudit/benchmarks/grid9.py) for a real adapter.
+[tworoom.py](src/wmaudit/benchmarks/tworoom.py) for a real adapter.
 
 ## Score your own model
 
@@ -179,14 +256,21 @@ for policy in result.solved:
     print(f"{policy}: {result.rate(policy):.1%}")
 ```
 
+In Two-Room, the images are `render(bench.position)` and `render(bench.target)`, with `render` from
+`wmaudit.benchmarks.tworoom`. To score a model only on the 50 tasks that LeWM uses, call `rollout(TwoRoom(42),
+MyModel())`.
+
 ## Limits
 
 - The lookup is one simple kind of memory. A high score proves that memory is enough; a low score does not prove that it
-  is not. The `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell), so noise in the image
-  defeats it.
+  is not. The `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell; in Two-Room, the mean
+  brightness of each patch of 14x14 pixels), so noise in the image defeats it.
 - Intervals cover the luck of drawing tasks, not the luck of training a model. Most published scores come from one
   training run.
 - The limits that raise a flag are judgement calls. They are at the top of [audit.py](src/wmaudit/audit.py).
+- The library behind LeWM put goals 24 steps ahead instead of 25 before its version 0.1.0, so the paper's scores
+  probably belong to slightly nearer goals. That changes little: random actions then solve 27%, and the straight line
+  93%.
 
 ## Related work
 
@@ -200,4 +284,7 @@ for policy in result.solved:
 
 ## Licence
 
-Not chosen yet. `src/wmaudit/benchmarks/cleanjepa_grid9` and the Grid9 scores come from CleanJepa (MIT).
+Not chosen yet. `src/wmaudit/benchmarks/cleanjepa_grid9` and the Grid9 scores come from CleanJepa (MIT),
+`src/wmaudit/benchmarks/lewm_tworoom` and `tests/tworoom_images.npz` from [LeWM's
+dataset](https://huggingface.co/datasets/quentinll/lewm-tworooms) (MIT), `tests/wm_eval` from wm-eval (MIT), and the
+Two-Room scores from [LeWM's paper](https://arxiv.org/abs/2603.19312).

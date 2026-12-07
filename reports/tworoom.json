@@ -1,0 +1,137 @@
+{
+ "wmaudit": "0.1.0",
+ "results": [
+  {
+   "name": "tworoom",
+   "budget": 50,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 920809,
+   "solved": {
+    "do nothing": 101,
+    "random actions": 246,
+    "straight to the goal": 922,
+    "lookup (state)": 1000,
+    "lookup (state, own episode hidden)": 1000,
+    "lookup (pixels)": 1000,
+    "lookup (pixels, own episode hidden)": 1000,
+    "best possible": 1000
+   },
+   "solved_at_start": 101,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 1000,
+   "by_size": {
+    "10": {
+     "lookup (state)": 939,
+     "lookup (pixels)": 766
+    },
+    "30": {
+     "lookup (state)": 997,
+     "lookup (pixels)": 935
+    },
+    "100": {
+     "lookup (state)": 999,
+     "lookup (pixels)": 988
+    },
+    "300": {
+     "lookup (state)": 1000,
+     "lookup (pixels)": 999
+    },
+    "1000": {
+     "lookup (state)": 1000,
+     "lookup (pixels)": 1000
+    }
+   }
+  },
+  {
+   "name": "tworoom-50-100",
+   "budget": 100,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 920809,
+   "solved": {
+    "do nothing": 18,
+    "random actions": 83,
+    "straight to the goal": 776,
+    "lookup (state)": 1000,
+    "lookup (state, own episode hidden)": 1000,
+    "lookup (pixels)": 1000,
+    "lookup (pixels, own episode hidden)": 1000,
+    "best possible": 1000
+   },
+   "solved_at_start": 18,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 1000,
+   "by_size": {
+    "10": {
+     "lookup (state)": 906,
+     "lookup (pixels)": 615
+    },
+    "30": {
+     "lookup (state)": 986,
+     "lookup (pixels)": 806
+    },
+    "100": {
+     "lookup (state)": 998,
+     "lookup (pixels)": 946
+    },
+    "300": {
+     "lookup (state)": 1000,
+     "lookup (pixels)": 985
+    },
+    "1000": {
+     "lookup (state)": 999,
+     "lookup (pixels)": 997
+    }
+   }
+  },
+  {
+   "name": "tworoom-75-150",
+   "budget": 150,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 920809,
+   "solved": {
+    "do nothing": 7,
+    "random actions": 41,
+    "straight to the goal": 637,
+    "lookup (state)": 999,
+    "lookup (state, own episode hidden)": 999,
+    "lookup (pixels)": 1000,
+    "lookup (pixels, own episode hidden)": 1000,
+    "best possible": 1000
+   },
+   "solved_at_start": 7,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 1000,
+   "by_size": {
+    "10": {
+     "lookup (state)": 869,
+     "lookup (pixels)": 510
+    },
+    "30": {
+     "lookup (state)": 977,
+     "lookup (pixels)": 676
+    },
+    "100": {
+     "lookup (state)": 990,
+     "lookup (pixels)": 853
+    },
+    "300": {
+     "lookup (state)": 997,
+     "lookup (pixels)": 936
+    },
+    "1000": {
+     "lookup (state)": 998,
+     "lookup (pixels)": 984
+    }
+   }
+  }
+ ]
+}

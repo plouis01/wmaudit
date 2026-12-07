@@ -5,16 +5,17 @@ training data contains the answers, and how large a difference between two model
 
 ## Stack
 
-- Python 3.10+. The core needs only numpy.
+- Python 3.10+. The core and the Two-Room adapter need only numpy.
 - The Grid9 adapter needs torch and `cleanjepa==0.3.1` (pinned: it reads undocumented attributes).
 
 ## Commands
 
 - Set up: `python3 -m venv .venv && .venv/bin/pip install -e ".[grid9,test]"`
-- Test: `.venv/bin/python -m pytest` (3 minutes, mostly rebuilding Grid9's training data)
+- Test: `.venv/bin/python -m pytest` (2 minutes)
 - Fast tests: `.venv/bin/python -m pytest tests/test_stats.py tests/test_audit.py tests/test_cli.py` (20 seconds)
+- Slow tests: `.venv/bin/python -m pytest -m slow` (7 minutes: the lookups on the tasks where wm-eval ran LeWM)
 - Lint and format: `ruff check src tests && ruff format src tests`
-- Audit: `.venv/bin/wmaudit grid9-l0` (the command that writes `reports/` is in README.md)
+- Audit: `.venv/bin/wmaudit tworoom --runs 2` (the commands that write `reports/` are in README.md)
 - Deploy: none yet. Not on PyPI, and no licence has been chosen.
 
 ## Architecture
@@ -31,8 +32,9 @@ training data contains the answers, and how large a difference between two model
 - Plain numpy, type hints, shapes in docstrings, lines up to 120 characters.
 - Every check needs a test where the right answer is known in advance: plant the flaw in `benchmarks/locks.py`.
 - An adapter needs tests against the original benchmark's own code or recordings, and against numbers that others
-  published (see `tests/test_grid9.py`).
-- Numbers in README.md come from `reports/*.json`. Regenerate the reports when the lookup or an adapter changes.
+  published (see `tests/test_grid9.py` and `tests/test_tworoom.py`).
+- Numbers in README.md come from `reports/*.json`, and those on wm-eval's tasks from `tests/test_tworoom.py`. Regenerate
+  the reports and run the slow tests when the lookup or an adapter changes.
 - `tests/test_readme.py` runs both Python examples in README.md, so keep them complete.
 
 ## Gotchas
@@ -46,6 +48,11 @@ training data contains the answers, and how large a difference between two model
 - `Lookup.search` skips episodes that cannot win. Its choices must stay those of the brute-force test, ties included.
 - `benchmarks/cleanjepa_grid9/grid9_env.py` is an unmodified copy. Do not edit or format it.
 - `Grid9PlanningWorld` draws its tasks from `seed` and its dynamics from `seed + 1`, so keep audit seeds far apart.
+- `lewm_tworoom/recording.npz` (3.4 MB) stands for LeWM's 12.8 GB file: `move` gives back its positions bit for bit.
+  Keep the rules in float32 and in the same order of operations, or the hashes in `tests/test_tworoom.py` fail.
+- Two-Room counts success only after a step (`start_counts = False`), like stable-worldmodel.
+- stable-worldmodel put goals `offset - 1` steps ahead before version 0.1.0 (so probably in LeWM's paper), and `offset`
+  since then.
 
 ## Key Files
 
@@ -53,5 +60,9 @@ training data contains the answers, and how large a difference between two model
 - @src/wmaudit/report.py - the Markdown report, comparison with published scores
 - @src/wmaudit/policies.py - the lookup and the other reference policies
 - @src/wmaudit/benchmark.py - the interface for new benchmarks
+- @src/wmaudit/benchmarks/tworoom.py - adapter for LeWM's Two-Room, whose tasks are cut from training episodes
 - @src/wmaudit/benchmarks/grid9.py - adapter for CleanJepa's Grid9, with an exact solver
 - @scores/grid9-cleanjepa-2026-12-06.json - published totals of seven models (INTACT has two planners, so eight scores)
+- @scores/tworoom-lewm-paper.json - scores read from the bars of Figure 6 in LeWM's paper
+- tests/wm_eval/tworoom.csv - 600 new Two-Room tasks, and how LeWM, random actions and an expert did on each of them in
+  the original world (published by wm-eval)

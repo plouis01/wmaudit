@@ -1,0 +1,16 @@
+{
+  "source": "LeWM, arXiv 2603.19312v3, Figure 6. The bars are 87.33 for LeWM, 97.3 for PLDM and 100 for the rest.",
+  "note": "LeWM and PLDM are means of three training runs (131 and 146 of 150) on the same 50 tasks, so they are given as 44 and 49 of 50. The figure shows 0 for random actions, which the released evaluation cannot give.",
+  "tasks": 50,
+  "solved": {
+    "tworoom": {
+      "LeWM": 44,
+      "PLDM": 49,
+      "DINO-WM": 50,
+      "DINO-WM + proprioception": 50,
+      "GCBC": 50,
+      "GCIQL": 50,
+      "GCIVL": 50
+    }
+  }
+}

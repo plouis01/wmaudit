@@ -108,10 +108,11 @@ those tasks is 13%.
   except L3 (61%).
 - **Less data would not fix that.** With 10 episodes instead of 1,000, the true-state lookup still solves 65% to 88% on
   every level except L3, where it falls from 88% to 16%.
-- **More distant goals would, on three levels.** With goals at least 12 cells away (L3: 5), the image lookup falls to
-  15% on L1, 23% on L3 and 19% on L4, while a perfect planner still solves at least 97%. L0 (83%) and L5 (99%) stay easy
-  to copy. The lookup's numbers here come from the script in [this
-  issue](https://github.com/HappyFox001/CleanJepa/issues/107), not from the report.
+- **More distant goals would, on four levels.** With goals at least 12 cells away, the image lookup falls to 19% on L0
+  (with a budget of 16 moves instead of 25), 9% on L1, 0.1% on L2 and 16% on L4, while a perfect planner still solves at
+  least 97%. L5 stays easy to copy (99%). On L3, the goal images would have to change as well: they show the agent far
+  from the block, which leads planners astray. The lookup's scores here come from CleanJepa's `eval_plan.py` with
+  `--walk 200 --min-dist 12`, on 1,000 tasks per level, not from the report.
 - **L2 is the exception.** Its flicker and drifting square defeat the image lookup. DINO-WM clearly beats it, and is the
   only model there that is clearly better than random moves.
 - **50 tasks are few.** Two models must differ by about 28 points to be told apart reliably. Seeing a 10-point

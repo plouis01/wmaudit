@@ -15,6 +15,7 @@ from pathlib import Path
 import numpy as np
 
 from wmaudit.benchmark import Benchmark, Recording, View
+from wmaudit.benchmarks.lewm import draw
 
 SIZE = 224  # Width and height of the image. Positions are (x, y) in its pixels.
 PATCH = 14  # The patch size of LeWM's encoder.
@@ -44,12 +45,7 @@ class TwoRoom(Benchmark):
         self.name = "tworoom" if (offset, budget) == (25, 50) else f"tworoom-{offset}-{budget}"
         self.budget, self.recording = budget, training_data()
         positions, _, lengths = episodes()
-        if offset >= positions.shape[1]:
-            raise ValueError(f"no goal is {offset} steps ahead: the longest episode has {positions.shape[1]} frames")
-        episode, frame = np.nonzero(np.arange(positions.shape[1]) < lengths[:, None] - offset)
-        # The last possible start is never drawn. That is LeWM's choice, and dropping the -1 would change every task.
-        chosen = np.sort(np.random.default_rng(seed).choice(len(episode) - 1, tasks, replace=False))
-        self.source, self.frame = episode[chosen], frame[chosen]
+        self.source, self.frame = draw(lengths, seed, tasks, offset)
         self.start, self.target = positions[self.source, self.frame], positions[self.source, self.frame + offset]
 
     def reset(self) -> None:

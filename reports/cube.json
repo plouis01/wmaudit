@@ -1,0 +1,116 @@
+{
+ "wmaudit": "0.1.0",
+ "results": [
+  {
+   "name": "cube",
+   "budget": 50,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 2010000,
+   "solved": {
+    "do nothing": 445,
+    "random actions": 482,
+    "straight to the goal": 846,
+    "lookup (state)": 1000,
+    "lookup (state, own episode hidden)": 1000,
+    "best possible": 1000
+   },
+   "solved_at_start": 373,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 936,
+   "by_size": {
+    "10": {
+     "lookup (state)": 645
+    },
+    "30": {
+     "lookup (state)": 748
+    },
+    "100": {
+     "lookup (state)": 909
+    },
+    "300": {
+     "lookup (state)": 981
+    },
+    "1000": {
+     "lookup (state)": 994
+    }
+   }
+  },
+  {
+   "name": "cube-50-100",
+   "budget": 100,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 2010000,
+   "solved": {
+    "do nothing": 281,
+    "random actions": 317,
+    "straight to the goal": 694,
+    "lookup (state)": 1000,
+    "lookup (state, own episode hidden)": 946,
+    "best possible": 1000
+   },
+   "solved_at_start": 182,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 855,
+   "by_size": {
+    "10": {
+     "lookup (state)": 511
+    },
+    "30": {
+     "lookup (state)": 618
+    },
+    "100": {
+     "lookup (state)": 777
+    },
+    "300": {
+     "lookup (state)": 866
+    },
+    "1000": {
+     "lookup (state)": 917
+    }
+   }
+  },
+  {
+   "name": "cube-75-150",
+   "budget": 150,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 2010000,
+   "solved": {
+    "do nothing": 397,
+    "random actions": 407,
+    "straight to the goal": 807,
+    "lookup (state)": 1000,
+    "lookup (state, own episode hidden)": 971,
+    "best possible": 1000
+   },
+   "solved_at_start": 359,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 884,
+   "by_size": {
+    "10": {
+     "lookup (state)": 567
+    },
+    "30": {
+     "lookup (state)": 672
+    },
+    "100": {
+     "lookup (state)": 829
+    },
+    "300": {
+     "lookup (state)": 903
+    },
+    "1000": {
+     "lookup (state)": 940
+    }
+   }
+  }
+ ]
+}

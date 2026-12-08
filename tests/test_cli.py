@@ -89,9 +89,12 @@ def test_mistakes_are_explained(arguments, capsys):
     assert "error:" in capsys.readouterr().err
 
 
-def test_a_missing_package_says_how_to_install_it(monkeypatch, capsys):
-    monkeypatch.delitem(sys.modules, "wmaudit.benchmarks.grid9", raising=False)
-    monkeypatch.setitem(sys.modules, "cleanjepa.worlds", None)  # Now importing it fails, as if it were not installed.
+@pytest.mark.parametrize(
+    "name, extra, package", [("grid9-l0", "grid9", "cleanjepa.worlds"), ("cube-50-100", "cube", "mujoco")]
+)
+def test_a_missing_package_says_how_to_install_it(name, extra, package, monkeypatch, capsys):
+    monkeypatch.delitem(sys.modules, f"wmaudit.benchmarks.{extra}", raising=False)
+    monkeypatch.setitem(sys.modules, package, None)  # Now importing it fails, as if it were not installed.
     with pytest.raises(SystemExit):
-        main(["grid9-l0"])
-    assert 'pip install "wmaudit[grid9]' in capsys.readouterr().err
+        main([name])
+    assert f'pip install "wmaudit[{extra}]' in capsys.readouterr().err

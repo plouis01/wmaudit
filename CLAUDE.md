@@ -7,16 +7,19 @@ training data contains the answers, and how large a difference between two model
 
 - Python 3.10+. The core and the Two-Room adapter need only numpy.
 - The Grid9 adapter needs torch and `cleanjepa==0.5.1` (pinned: it reads undocumented attributes).
+- The Cube adapter needs `mujoco`, and `pylance` to read its training data: 370 MB, kept in `~/.cache/wmaudit`.
 
 ## Commands
 
-- Set up: `python3 -m venv .venv && .venv/bin/pip install -e ".[grid9,test]"`
+- Set up: `python3 -m venv .venv && .venv/bin/pip install -e ".[grid9,cube,test]"`
 - Test: `.venv/bin/python -m pytest` (2 minutes)
 - Fast tests: `.venv/bin/python -m pytest tests/test_stats.py tests/test_audit.py tests/test_cli.py` (20 seconds)
-- Slow tests: `.venv/bin/python -m pytest -m slow` (7 minutes: the lookups on the tasks where wm-eval ran LeWM)
+- Slow tests: `.venv/bin/python -m pytest -m slow` (7 minutes: numbers in README.md that are not in `reports/`. Those on
+  Cube are skipped until `wmaudit cube` has fetched its training data)
 - Lint and format: `ruff check src tests && ruff format src tests`
 - Audit: `.venv/bin/wmaudit tworoom --runs 2` (the commands that write `reports/` are in README.md)
-- CI: `.github/workflows/ci.yml` runs lint and the default tests, on the oldest Python and numpy allowed and the newest.
+- CI: `.github/workflows/ci.yml` runs lint and the default tests, on the oldest Python, numpy and MuJoCo allowed and the
+  newest.
 - Deploy: none yet. Not on PyPI; people install it from GitHub, so `main` has to work.
 
 ## Architecture
@@ -34,9 +37,12 @@ training data contains the answers, and how large a difference between two model
 - Every check needs a test where the right answer is known in advance: plant the flaw in `benchmarks/locks.py`.
 - An adapter needs tests against the original benchmark's own code or recordings, and against numbers that others
   published (see `tests/test_grid9.py` and `tests/test_tworoom.py`).
-- Numbers in README.md come from `reports/*.json`, those on wm-eval's tasks from `tests/test_tworoom.py`, and those on
-  distant Grid9 goals from https://github.com/HappyFox001/CleanJepa/issues/154. Regenerate the reports and run the slow
-  tests when the lookup or an adapter changes.
+- Numbers in README.md come from `reports/*.json`, with four exceptions. Those on wm-eval's tasks come from
+  `tests/test_tworoom.py`, those on the kinds of Cube tasks and on the tasks of other papers from `tests/test_cube.py`,
+  and those on distant Grid9 goals from https://github.com/HappyFox001/CleanJepa/issues/154. Those on goals 24 steps
+  ahead are from larger samples, because 1,000 tasks can be 3 points off: `TwoRoom(0, 100_000, 24)`, and
+  `Cube(seed, 50, 24)` for seeds 0 to 99. Regenerate the reports and run the slow tests when the lookup or an adapter
+  changes.
 - `tests/test_readme.py` runs both Python examples in README.md, so keep them complete.
 
 ## Gotchas
@@ -52,9 +58,15 @@ training data contains the answers, and how large a difference between two model
 - `Grid9PlanningWorld` draws its tasks from `seed` and its dynamics from `seed + 1`, so keep audit seeds far apart.
 - `lewm_tworoom/recording.npz` (3.4 MB) stands for LeWM's 12.8 GB file: `move` gives back its positions bit for bit.
   Keep the rules in float32 and in the same order of operations, or the hashes in `tests/test_tworoom.py` fail.
-- Two-Room counts success only after a step (`start_counts = False`), like stable-worldmodel.
+- Two-Room and Cube count success only after a step (`start_counts = False`), like stable-worldmodel.
 - stable-worldmodel put goals `offset - 1` steps ahead before version 0.1.0 (so probably in LeWM's paper), and `offset`
   since then.
+- MuJoCo 3.7 changed how Cube's gripper moves. Versions 3.5 and 3.6 move like the published data, so make `reports/cube`
+  with 3.5.0, which needs Python 3.13 or older. From 3.7 on, the tests allow a few other outcomes.
+- After a step, MuJoCo reports where the hand was 2 ms earlier. `command` in `cube.py` has to start from that, like
+  OGBench, or its targets for the motors differ from the recorded ones.
+- `ogbench_cube/world.xml` and `tests/cube.npz` are made by `ogbench_cube/export.py` and `tests/make_cube.py`. Both
+  scripts need ogbench 1.2.2, which needs Python 3.12 or older.
 
 ## Key Files
 
@@ -63,8 +75,10 @@ training data contains the answers, and how large a difference between two model
 - @src/wmaudit/policies.py - the lookup and the other reference policies
 - @src/wmaudit/benchmark.py - the interface for new benchmarks
 - @src/wmaudit/benchmarks/tworoom.py - adapter for LeWM's Two-Room, whose tasks are cut from training episodes
+- @src/wmaudit/benchmarks/cube.py - adapter for LeWM's Cube, a robot arm in MuJoCo. Its tasks are cut the same way
 - @src/wmaudit/benchmarks/grid9.py - adapter for CleanJepa's Grid9, with an exact solver
 - @scores/grid9-cleanjepa-2026-12-06.json - published totals of seven models (INTACT has two planners, so eight scores)
 - @scores/tworoom-lewm-paper.json - scores read from the bars of Figure 6 in LeWM's paper
+- @scores/cube-lewm-paper.json - the same for Cube
 - tests/wm_eval/tworoom.csv - 600 new Two-Room tasks, and how LeWM, random actions and an expert did on each of them in
   the original world (published by wm-eval)

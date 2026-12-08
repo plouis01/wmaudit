@@ -30,9 +30,11 @@ jobs:
         include:
           - python: "3.10" # The oldest versions that pyproject.toml allows.
             numpy: numpy==1.24.*
+            mujoco: mujoco==3.5.*
           - python: "3.14"
             numpy: numpy
-    name: test (Python ${{ matrix.python }}, ${{ matrix.numpy }})
+            mujoco: mujoco
+    name: test (Python ${{ matrix.python }}, ${{ matrix.numpy }}, ${{ matrix.mujoco }})
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -41,5 +43,5 @@ jobs:
       - name: Install PyTorch (CPU) and wmaudit
         run: |
           pip install torch --index-url https://download.pytorch.org/whl/cpu
-          pip install -e ".[grid9,test]" "${{ matrix.numpy }}"
+          pip install -e ".[grid9,cube,test]" "${{ matrix.numpy }}" "${{ matrix.mujoco }}"
       - run: pytest --durations=10

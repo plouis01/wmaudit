@@ -21,8 +21,8 @@ from the training data solves all of them.
 
 Give it published scores as well, and it tests every model against these policies.
 
-This is version 0.1. It comes with two real benchmarks, Two-Room and Grid9. You can [run it](#use-it) on those, or [on
-your own](#audit-your-own-benchmark).
+This is version 0.1. It comes with three real benchmarks: Two-Room, Cube and Grid9. You can [run it](#use-it) on those,
+or [on your own](#audit-your-own-benchmark).
 
 ## Two-Room
 
@@ -83,6 +83,57 @@ This does not show that the models memorise, or that they cannot plan. LeWM's pa
 and reports three others. But a score on Two-Room cannot tell planning from walking straight, or from memory. The full
 report is in [reports/tworoom.md](reports/tworoom.md).
 
+## Cube
+
+In another of LeWM's worlds, a robot arm moves a cube around on a table. The tasks are made as in Two-Room: start at a
+random frame of the training data, and get the cube within 4 cm of where it was 25 steps later. The budget is 50 steps,
+and the arm may end up anywhere.
+
+| Policy | Solved |
+| --- | ---: |
+| Do nothing | 45% |
+| Random actions | 48% |
+| Straight to the goal, as if the hand held the cube | 85% |
+| Lookup, true positions | 100% |
+| Lookup, true positions, without the episode that the task was cut from | 100% |
+| Lookup, true positions, with 100 of the 10,000 episodes | 91% |
+| GCIVL (published) | 57% |
+| PLDM and GCIQL (published) | 65% |
+| LeWM (published) | 75% |
+| GCBC (published) | 84% |
+| DINO-WM (published) | 86% |
+
+Again, the reference policies ran on 1,000 tasks and the models on LeWM's 50. LeWM's paper has nearly the same score for
+random actions, 49%. But the comparison is not quite fair: the reference policies know exactly where the cube and the
+hand are, while the models have to see it in images.
+
+The tasks are of three kinds. This is how many of the 1,000 belong to each, and how many of those the policies solve:
+
+| | Cube starts at its goal | Cube starts in the hand | Cube has to be grasped |
+| --- | ---: | ---: | ---: |
+| Tasks | 373 | 420 | 207 |
+| Do nothing | 373 | 72 | 0 |
+| Random actions | 372 | 109 | 1 |
+| Straight to the goal | 373 | 420 | 53 |
+| Lookup, without the task's own episode | 373 | 420 | 207 |
+
+- **Few tasks take a grasp.** A model that cannot grasp at all can still solve 79%. Even among the others, there are 53
+  where the open hand is already around the cube and only has to close. To find out whether a model can grasp, score it
+  on the last kind alone.
+- **No model is clearly better than the straight line.** PLDM, GCIQL and GCIVL are clearly worse. For LeWM, 50 tasks are
+  too few to tell. But [another paper](https://arxiv.org/abs/2611.00427) ran its released model on 250 tasks that were
+  drawn the same way, and it solved 175. The straight line solves 207 of them (p = 0.001), and the lookup all 250.
+- **Memory is enough.** In all but 4 of the 10,000 episodes, the arm goes through the same routine: it lifts the cube
+  after about 30 steps, puts it down elsewhere, lifts it again after about 118 steps and puts it down where it was. So
+  the episodes resemble each other, and 94% of tasks have a solution in an episode other than their own.
+- **Goals farther ahead help little.** With goals 50 steps ahead and a budget of 100, the straight line still solves
+  69%, and the lookup 95% without the task's own episode. With goals 75 steps ahead and a budget of 150, it is 81% and
+  97%: the cube is then often back where it was, so 36% of tasks start solved.
+
+This does not show that the models memorise, or that they cannot grasp. But most of these tasks take no grasp, and
+copying solves them all, so the score does not show the opposite either. The full report is in
+[reports/cube.md](reports/cube.md).
+
 ## Grid9
 
 Grid9 is a suite of six 9x9 grid worlds from [CleanJepa](https://github.com/HappyFox001/CleanJepa). Seven models have
@@ -142,7 +193,21 @@ That prints a report on 100 tasks of Two-Room in about a minute. There is no dat
 training data fit in 3.4 MB here, because the positions and images can be computed from the actions. For other goals and
 budgets, put both in the name: `tworoom-50-100` has goals 50 steps ahead and a budget of 100 steps.
 
-Grid9 needs CleanJepa as well:
+Cube needs MuJoCo as well, and 4 GB of memory:
+
+```bash
+pip install "wmaudit[cube] @ git+https://github.com/plouis01/wmaudit"
+```
+
+```bash
+wmaudit cube --runs 2
+```
+
+The first time, that reads 370 MB of LeWM's training data from [Hugging
+Face](https://huggingface.co/datasets/galilai-group/ogb_cube_single) and keeps them in `~/.cache/wmaudit`. Then it takes
+about a minute, too. Names such as `cube-50-100` work as well.
+
+Grid9 needs CleanJepa:
 
 ```bash
 pip install "wmaudit[grid9] @ git+https://github.com/plouis01/wmaudit"
@@ -152,16 +217,23 @@ pip install "wmaudit[grid9] @ git+https://github.com/plouis01/wmaudit"
 wmaudit grid9-l0
 ```
 
-These commands wrote the two full reports. They read the `scores` folder, so run them in a clone of this repository. On
-an Apple M2, the first takes about an hour and the second 10 minutes:
+These commands wrote the three full reports. They read the `scores` folder, so run them in a clone of this repository.
+On an Apple M2, they take about an hour, 45 minutes and 10 minutes:
 
 ```bash
 wmaudit tworoom tworoom-50-100 tworoom-75-150 --sizes 10 30 100 300 1000 --scores scores/tworoom-lewm-paper.json --out reports/tworoom
 ```
 
 ```bash
+wmaudit cube cube-50-100 cube-75-150 --sizes 10 30 100 300 1000 --scores scores/cube-lewm-paper.json --out reports/cube
+```
+
+```bash
 wmaudit grid9 --sizes 10 20 50 100 200 500 --scores scores/grid9-cleanjepa-2026-12-06.json --out reports/grid9
 ```
+
+The Cube report was made with MuJoCo 3.5.0, because its physics match the published data. To get the same numbers,
+install `mujoco==3.5.0`, which needs Python 3.13 or older. From version 3.7 on, about 1 run in 200 ends differently.
 
 A file of published scores says how many tasks each model solved:
 
@@ -274,12 +346,14 @@ MyModel())`.
 - The lookup is one simple kind of memory. A high score proves that memory is enough; a low score does not prove that it
   is not. The `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell; in Two-Room, the mean
   brightness of each patch of 14x14 pixels), so noise in the image defeats it.
+- Cube has no images here: the recorded ones are another 19 GB, and `wmaudit` has only the parts of the world that
+  matter for its physics. So there is no image lookup, and the reference policies know more than the published models.
 - Intervals cover the luck of drawing tasks, not the luck of training a model. Most published scores come from one
   training run.
 - The limits that raise a flag are judgement calls. They are at the top of [audit.py](src/wmaudit/audit.py).
 - The library behind LeWM put goals 24 steps ahead instead of 25 before its version 0.1.0, so the paper's scores
-  probably belong to slightly nearer goals. That changes little: random actions then solve 27%, and the straight line
-  93%.
+  probably belong to slightly nearer goals. That changes little: random actions then solve 27% in Two-Room and 49% in
+  Cube, and the straight line 93% and 86%.
 
 ## Related work
 
@@ -288,6 +362,10 @@ MyModel())`.
 - [Singh](https://arxiv.org/abs/2608.10145) reproduces LeWM on Two-Room and shows how much the score depends on the way
   goals are drawn: with goals 100 steps ahead, LeWM's released model solves 14%. The paper has no baseline that walks
   straight or copies.
+- [Hara and Suzuki](https://arxiv.org/abs/2610.01224) train LeWM again, and also score it on only those Cube tasks that
+  do not start solved. It solves 50% of them, and 69% of all tasks. Here, the straight line solves 75% and 85%.
+- [Bhosikar et al.](https://arxiv.org/abs/2611.00427) mislead LeWM with altered goal images. They report that 73% of
+  Cube's tasks start solved. That is the count without the cube's height. With it, as in LeWM's evaluation, it is 37%.
 - [PushT-Pro](https://haddyalchaer.com/pusht-pro) reports that a lookup solves 90% of the 50 Push-T tasks it ran LeWM
   on. That finding is where the idea for this tool comes from.
 
@@ -297,7 +375,7 @@ Is a number here wrong, or is a benchmark missing? Please open an issue. To chan
 run the tests, which take 2 minutes:
 
 ```bash
-pip install -e ".[grid9,test]"
+pip install -e ".[grid9,cube,test]"
 ```
 
 ```bash
@@ -309,8 +387,11 @@ pytest
 [MIT](LICENSE). These parts come from other projects, which are under the MIT licence as well:
 
 - `src/wmaudit/benchmarks/cleanjepa_grid9` and the Grid9 scores: CleanJepa
-- `src/wmaudit/benchmarks/lewm_tworoom` and `tests/tworoom_images.npz`: [LeWM's
-  dataset](https://huggingface.co/datasets/quentinll/lewm-tworooms)
+- `src/wmaudit/benchmarks/lewm_tworoom` and `tests/tworoom_images.npz`: [LeWM's data for
+  Two-Room](https://huggingface.co/datasets/quentinll/lewm-tworooms)
+- `tests/cube.npz`: [LeWM's data for Cube](https://huggingface.co/datasets/galilai-group/ogb_cube_single)
+- `src/wmaudit/benchmarks/ogbench_cube`: [OGBench](https://github.com/seohongpark/ogbench). The robot in it comes from
+  [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie), and is under BSD licences instead
 - `tests/wm_eval`: wm-eval
 
-The Two-Room scores were read from a figure in [LeWM's paper](https://arxiv.org/abs/2603.19312).
+The Two-Room and Cube scores were read from a figure in [LeWM's paper](https://arxiv.org/abs/2603.19312).

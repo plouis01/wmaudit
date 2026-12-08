@@ -1,0 +1,15 @@
+{
+  "source": "LeWM, arXiv 2603.19312v3, Figure 6. The bars are 74.67 for LeWM, 65.33 for PLDM, 86 for DINO-WM, 84 for GCBC, 64.7 for GCIQL and 56.7 for GCIVL.",
+  "note": "Most bars are no whole number of 50 tasks, so they are probably means of three training runs on the same 50 tasks. They are given as the nearest number of 50. The figure shows 48.67 for random actions.",
+  "tasks": 50,
+  "solved": {
+    "cube": {
+      "LeWM": 37,
+      "PLDM": 33,
+      "DINO-WM": 43,
+      "GCBC": 42,
+      "GCIQL": 32,
+      "GCIVL": 28
+    }
+  }
+}

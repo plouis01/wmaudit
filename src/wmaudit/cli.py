@@ -10,13 +10,13 @@ from importlib.metadata import version
 from pathlib import Path
 
 from wmaudit.audit import audit
-from wmaudit.benchmarks import find
+from wmaudit.benchmarks import NAMES, find
 from wmaudit.report import Scores, markdown
 
 
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="wmaudit", description="Audit goal-reaching benchmarks for world models.")
-    parser.add_argument("benchmarks", nargs="+", help="tworoom, grid9, grid9-l0 to grid9-l5, locks or module:function")
+    parser.add_argument("benchmarks", nargs="+", help=NAMES)
     parser.add_argument("--runs", type=int, default=20, help="draws of the tasks to average over (default: 20)")
     parser.add_argument(
         "--sizes", type=int, nargs="+", default=[], metavar="N", help="also try the lookups on the first N episodes"

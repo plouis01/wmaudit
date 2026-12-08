@@ -7,7 +7,7 @@ name = "wmaudit"
 version = "0.1.0"
 description = "Audit goal-reaching benchmarks for world models: chance, memorisation, ceiling, overlap and noise"
 readme = "README.md"
-license = "MIT"
+license = "MIT AND BSD-3-Clause AND BSD-2-Clause"  # BSD is for the robot in ogbench_cube.
 license-files = ["LICENSE", "src/wmaudit/benchmarks/*/LICENSE"]
 requires-python = ">=3.10"
 keywords = ["world models", "JEPA", "benchmark", "evaluation", "planning", "memorization"]
@@ -26,6 +26,9 @@ Issues = "https://github.com/plouis01/wmaudit/issues"
 [project.optional-dependencies]
 # Pinned: the adapter reads attributes of CleanJepa's planning world that are not a documented API.
 grid9 = ["cleanjepa==0.5.1"]
+# pylance reads the training data, with pyarrow. From Python 3.11 on, pip picks version 26 of that, which needs numpy 2
+# but does not say so.
+cube = ["mujoco>=3.5", "pylance>=15", "numpy>=2; python_version >= '3.11'"]
 test = ["pytest>=7", "scipy"]
 
 [project.scripts]
@@ -37,6 +40,7 @@ where = ["src"]
 [tool.setuptools.package-data]
 "wmaudit.benchmarks.cleanjepa_grid9" = ["LICENSE"]
 "wmaudit.benchmarks.lewm_tworoom" = ["LICENSE", "recording.npz"]
+"wmaudit.benchmarks.ogbench_cube" = ["LICENSE", "world.xml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

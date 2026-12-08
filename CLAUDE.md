@@ -35,8 +35,8 @@ training data contains the answers, and how large a difference between two model
 - An adapter needs tests against the original benchmark's own code or recordings, and against numbers that others
   published (see `tests/test_grid9.py` and `tests/test_tworoom.py`).
 - Numbers in README.md come from `reports/*.json`, those on wm-eval's tasks from `tests/test_tworoom.py`, and those on
-  distant Grid9 goals from CleanJepa's `eval_plan.py`. Regenerate the reports and run the slow tests when the lookup or
-  an adapter changes.
+  distant Grid9 goals from https://github.com/HappyFox001/CleanJepa/issues/154. Regenerate the reports and run the slow
+  tests when the lookup or an adapter changes.
 - `tests/test_readme.py` runs both Python examples in README.md, so keep them complete.
 
 ## Gotchas

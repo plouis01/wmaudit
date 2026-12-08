@@ -111,8 +111,8 @@ those tasks is 13%.
 - **More distant goals would, on four levels.** With goals at least 12 cells away, the image lookup falls to 19% on L0
   (with a budget of 16 moves instead of 25), 9% on L1, 0.1% on L2 and 16% on L4, while a perfect planner still solves at
   least 97%. L5 stays easy to copy (99%). On L3, the goal images would have to change as well: they show the agent far
-  from the block, which leads planners astray. The lookup's scores here come from CleanJepa's `eval_plan.py` with
-  `--walk 200 --min-dist 12`, on 1,000 tasks per level, not from the report.
+  from the block, which leads planners astray. These numbers are not from the report but from [this proposal to
+  CleanJepa](https://github.com/HappyFox001/CleanJepa/issues/154), which says how to reproduce them.
 - **L2 is the exception.** Its flicker and drifting square defeat the image lookup. DINO-WM clearly beats it, and is the
   only model there that is clearly better than random moves.
 - **50 tasks are few.** Two models must differ by about 28 points to be told apart reliably. Seeing a 10-point

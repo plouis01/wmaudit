@@ -21,7 +21,8 @@ from the training data solves all of them.
 
 Give it published scores as well, and it tests every model against these policies.
 
-This is version 0.1. It comes with two real benchmarks, Two-Room and Grid9.
+This is version 0.1. It comes with two real benchmarks, Two-Room and Grid9. You can [run it](#use-it) on those, or [on
+your own](#audit-your-own-benchmark).
 
 ## Two-Room
 
@@ -84,9 +85,10 @@ report is in [reports/tworoom.md](reports/tworoom.md).
 
 ## Grid9
 
-[Grid9](https://github.com/HappyFox001/CleanJepa) is CleanJepa's suite of six 9x9 grid worlds. Seven models have
-published scores on it, one of them with two planners, which makes eight scores per level. On five of the six levels,
-none of those scores is clearly better than a lookup that copies recorded moves by comparing images:
+Grid9 is a suite of six 9x9 grid worlds from [CleanJepa](https://github.com/HappyFox001/CleanJepa). Seven models have
+[published scores](https://huggingface.co/datasets/CleanJepa/results/tree/main/grid9/2026-12-06) on it, one of them with
+two planners, which makes eight scores per level. On five of the six levels, none of those scores is clearly better than
+a lookup that copies recorded moves by comparing images:
 
 | Level | Random moves | Lookup, images | Lookup, true state | Best model | Scores clearly below / above the image lookup |
 | --- | ---: | ---: | ---: | --- | ---: |
@@ -108,8 +110,8 @@ those tasks is 13%.
   every level except L3, where it falls from 88% to 16%.
 - **More distant goals would, on three levels.** With goals at least 12 cells away (L3: 5), the image lookup falls to
   15% on L1, 23% on L3 and 19% on L4, while a perfect planner still solves at least 97%. L0 (83%) and L5 (99%) stay easy
-  to copy. The lookup's numbers here come from the script in [drafts/cleanjepa-issue.md](drafts/cleanjepa-issue.md), not
-  from the report.
+  to copy. The lookup's numbers here come from the script in [this
+  issue](https://github.com/HappyFox001/CleanJepa/issues/107), not from the report.
 - **L2 is the exception.** Its flicker and drifting square defeat the image lookup. DINO-WM clearly beats it, and is the
   only model there that is clearly better than random moves.
 - **50 tasks are few.** Two models must differ by about 28 points to be told apart reliably. Seeing a 10-point
@@ -120,33 +122,37 @@ fresh tasks, its notes say how noisy 50 tasks are, and each model was trained on
 show that a score on Grid9 cannot yet tell planning from memory. The full report is in
 [reports/grid9.md](reports/grid9.md).
 
+The image lookup is now part of CleanJepa's own evaluation as well. Since version 0.5.1, its `eval_plan.py` [reports
+it](https://github.com/HappyFox001/CleanJepa/pull/118) next to random moves if you pass the training file with `--data`.
+
 ## Use it
 
-You need Python 3.10 or later. In this folder:
+You need Python 3.10 or later:
 
 ```bash
-pip install -e .
+pip install git+https://github.com/plouis01/wmaudit
 ```
 
 ```bash
 wmaudit tworoom --runs 2
 ```
 
-That prints a report on 100 tasks of Two-Room in about a minute. There is nothing to download: LeWM's 12.8 GB of
+That prints a report on 100 tasks of Two-Room in about a minute. There is no data to download: LeWM's 12.8 GB of
 training data fit in 3.4 MB here, because the positions and images can be computed from the actions. For other goals and
 budgets, put both in the name: `tworoom-50-100` has goals 50 steps ahead and a budget of 100 steps.
 
 Grid9 needs CleanJepa as well:
 
 ```bash
-pip install -e ".[grid9]"
+pip install "wmaudit[grid9] @ git+https://github.com/plouis01/wmaudit"
 ```
 
 ```bash
 wmaudit grid9-l0
 ```
 
-These commands wrote the two full reports. On an Apple M2, the first takes about an hour and the second 10 minutes:
+These commands wrote the two full reports. They read the `scores` folder, so run them in a clone of this repository. On
+an Apple M2, the first takes about an hour and the second 10 minutes:
 
 ```bash
 wmaudit tworoom tworoom-50-100 tworoom-75-150 --sizes 10 30 100 300 1000 --scores scores/tworoom-lewm-paper.json --out reports/tworoom
@@ -284,9 +290,26 @@ MyModel())`.
 - [PushT-Pro](https://haddyalchaer.com/pusht-pro) reports that a lookup solves 90% of the 50 Push-T tasks it ran LeWM
   on. That finding is where the idea for this tool comes from.
 
+## Contribute
+
+Is a number here wrong, or is a benchmark missing? Please open an issue. To change the code, install it from a clone and
+run the tests, which take 2 minutes:
+
+```bash
+pip install -e ".[grid9,test]"
+```
+
+```bash
+pytest
+```
+
 ## Licence
 
-Not chosen yet. `src/wmaudit/benchmarks/cleanjepa_grid9` and the Grid9 scores come from CleanJepa (MIT),
-`src/wmaudit/benchmarks/lewm_tworoom` and `tests/tworoom_images.npz` from [LeWM's
-dataset](https://huggingface.co/datasets/quentinll/lewm-tworooms) (MIT), `tests/wm_eval` from wm-eval (MIT), and the
-Two-Room scores from [LeWM's paper](https://arxiv.org/abs/2603.19312).
+[MIT](LICENSE). These parts come from other projects, which are under the MIT licence as well:
+
+- `src/wmaudit/benchmarks/cleanjepa_grid9` and the Grid9 scores: CleanJepa
+- `src/wmaudit/benchmarks/lewm_tworoom` and `tests/tworoom_images.npz`: [LeWM's
+  dataset](https://huggingface.co/datasets/quentinll/lewm-tworooms)
+- `tests/wm_eval`: wm-eval
+
+The Two-Room scores were read from a figure in [LeWM's paper](https://arxiv.org/abs/2603.19312).

@@ -30,7 +30,11 @@ def find(name: str) -> dict[str, Callable[[int], Benchmark]]:
         return {name: partial(TwoRoom, **dict(zip(("offset", "budget"), map(int, name.split("-")[1:]))))}
     levels = GRID9 if name == "grid9" else [lv for lv in GRID9 if name == f"grid9-{lv}"]
     if levels:
-        from wmaudit.benchmarks.grid9 import Grid9
+        try:
+            from wmaudit.benchmarks.grid9 import Grid9
+        except ImportError as error:
+            install = 'pip install "wmaudit[grid9] @ git+https://github.com/plouis01/wmaudit"'
+            raise ImportError(f"{error}. Grid9 needs CleanJepa: {install}") from error
 
         return {f"grid9-{level}": partial(Grid9, level) for level in levels}
     if ":" in name:

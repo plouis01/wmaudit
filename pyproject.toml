@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77.0.3"]  # The first versions that read `license = "MIT"`.
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,13 +7,26 @@ name = "wmaudit"
 version = "0.1.0"
 description = "Audit goal-reaching benchmarks for world models: chance, memorisation, ceiling, overlap and noise"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "src/wmaudit/benchmarks/*/LICENSE"]
 requires-python = ">=3.10"
+keywords = ["world models", "JEPA", "benchmark", "evaluation", "planning", "memorization"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
 dependencies = ["numpy>=1.24"]
+
+[project.urls]
+Repository = "https://github.com/plouis01/wmaudit"
+Issues = "https://github.com/plouis01/wmaudit/issues"
 
 [project.optional-dependencies]
 # Pinned: the adapter reads attributes of CleanJepa's planning world that are not a documented API.
-grid9 = ["cleanjepa==0.3.1"]
-test = ["pytest>=7"]
+grid9 = ["cleanjepa==0.5.1"]
+test = ["pytest>=7", "scipy"]
 
 [project.scripts]
 wmaudit = "wmaudit.cli:main"

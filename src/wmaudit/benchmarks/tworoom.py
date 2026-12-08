@@ -138,10 +138,10 @@ def thumbnails(positions: np.ndarray) -> np.ndarray:
     of three products of means.
     """
     rooms, (down, across) = empty_rooms(), opacity(positions)
-    rows, kind = np.unique(rooms, axis=0, return_inverse=True)
     mean = patches(patches(rooms).T).T[None]
-    for k, row in enumerate(rows):
-        mean = mean + patches(down * (kind == k))[:, :, None] * patches(across * (RED - row))[:, None]
+    for row in np.unique(rooms, axis=0):
+        same = (rooms == row).all(1)
+        mean = mean + patches(down * same)[:, :, None] * patches(across * (RED - row))[:, None]
     return mean.reshape(len(positions), -1)
 
 

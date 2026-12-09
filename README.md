@@ -190,6 +190,12 @@ times, so a score on Push-T cannot tell planning from remembering the demonstrat
 [PushT-Pro](https://haddyalchaer.com/pusht-pro) proposes harder tasks for that. The full report is in
 [reports/pusht.md](reports/pusht.md).
 
+CleanJepa can now score models on demonstrations that they never trained on. Its `train_wm.py` [holds out whole
+demonstrations](https://github.com/HappyFox001/CleanJepa/pull/167) with `--val-group-key state` (a tenth of them, by
+default), and its `eval_plan.py` then draws the tasks only from those, with `--held-out`. Such a score is to be compared
+with the lookup that does not see the task's demonstration either (63%, with the other 184 demonstrations), not with the
+full lookup (99.7%).
+
 ## Grid9
 
 Grid9 is a suite of six 9x9 grid worlds from [CleanJepa](https://github.com/HappyFox001/CleanJepa). Seven models have

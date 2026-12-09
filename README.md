@@ -21,8 +21,8 @@ from the training data solves all of them.
 
 Give it published scores as well, and it tests every model against these policies.
 
-This is version 0.1. It comes with three real benchmarks: Two-Room, Cube and Grid9. You can [run it](#use-it) on those,
-or [on your own](#audit-your-own-benchmark).
+This is version 0.1. It comes with four real benchmarks: Two-Room, Cube, Push-T and Grid9. You can [run it](#use-it) on
+those, or [on your own](#audit-your-own-benchmark).
 
 ## Two-Room
 
@@ -140,6 +140,56 @@ This does not show that the models memorise, or that they cannot grasp. But most
 no grasp, and copying solves them all, so the score does not show the opposite either. The full report is in
 [reports/cube.md](reports/cube.md).
 
+## Push-T
+
+In Push-T, another of LeWM's worlds, a round agent pushes a T-shaped block across a table. The tasks are made as in
+Two-Room: start at a random frame of the training data, and bring the agent and the block to where they were 25 steps
+later. Their positions together must come within 20 pixels of those, and the block's angle within 20 degrees. The
+budget is 50 steps.
+
+| Policy | Solved |
+| --- | ---: |
+| Do nothing | 0.3% |
+| Random actions | 3% |
+| Straight to the goal, as if there were no block | 38% |
+| Lookup, true positions | 99.7% |
+| Lookup, true positions, without the 101 replays of the task's demonstration | 63% |
+| Lookup, true positions, with 10 of the 185 demonstrations | 32% |
+| GCIQL (published) | 20% |
+| GCIVL (published) | 33% |
+| DINO-WM and GCBC (published) | 75% |
+| PLDM (published) | 78% |
+| DINO-WM with proprioception (published) | 92% |
+| LeWM (published) | 96% |
+
+Again, the reference policies ran on 1,000 tasks and the models on LeWM's 50. As in Cube, the reference policies know
+exactly where the agent and the block are, while the models see images. LeWM's paper has a similar score for random
+actions, 2%.
+
+- **Every task is a piece of a demonstration that the models trained on 101 times.** The training data are 185
+  demonstrations, each replayed 101 times with different noise, as PushT-Pro found. The lookup copies them and solves
+  99.7%. LeWM's 96% is clearly below that.
+- **Even without its demonstration, memory solves 63%.** The other 184 demonstrations contain a whole solution for only
+  14% of tasks, but the lookup looks again after every step and strings pieces together. On LeWM's own 50 tasks, it
+  solves 35 that way. LeWM's released model solves 45 ([on a Mac](https://github.com/lucas-maes/le-wm/issues/80)) to 49
+  ([on a GPU](https://github.com/lucas-maes/le-wm/issues/62)) of them, which is clearly more (p = 0.02 for 45). So LeWM
+  does more than this lookup can with the other demonstrations. Whether it does more than copy its own, this benchmark
+  cannot tell.
+- **A third of the tasks take no pushing.** In 340 of the 1,000, the block already starts where it has to be, and only
+  the agent has to move. Heading straight for where the agent has to be solves 195 of those, and 180 of the other 660
+  by pushing the block along on the way. The median task moves the block 25 pixels, on a table of 512, and turns it 11
+  degrees.
+- **Goals farther ahead make the other demonstrations less useful, but not the task's own.** With goals 50 steps ahead
+  and a budget of 100, the straight line solves 8%, and the lookup without the task's demonstration 41%. With goals 75
+  steps ahead and a budget of 150, it is 4% and 30%. With its demonstration, the lookup still solves 99% and 96%. The
+  recorded actions themselves miss 3% of the most distant goals: when stable-worldmodel sets up a task, it runs the
+  physics for 10 ms, so the agent starts a little off its recorded position.
+
+This does not show that the models memorise. But every task is a piece of a demonstration that they trained on 101
+times, so a score on Push-T cannot tell planning from remembering the demonstration.
+[PushT-Pro](https://haddyalchaer.com/pusht-pro) proposes harder tasks for that. The full report is in
+[reports/pusht.md](reports/pusht.md).
+
 ## Grid9
 
 Grid9 is a suite of six 9x9 grid worlds from [CleanJepa](https://github.com/HappyFox001/CleanJepa). Seven models have
@@ -214,6 +264,20 @@ Face](https://huggingface.co/datasets/galilai-group/ogb_cube_single) and keeps t
 about a minute, too. Names such as `cube-50-100` work as well, and `cube-from-10` starts every task at step 10 of its
 episode.
 
+Push-T needs pymunk, and 4 GB of memory as well:
+
+```bash
+pip install "wmaudit[pusht] @ git+https://github.com/plouis01/wmaudit"
+```
+
+```bash
+wmaudit pusht --runs 2
+```
+
+The first time, that reads 100 MB of LeWM's training data from [Hugging
+Face](https://huggingface.co/datasets/galilai-group/lewm-pusht) and keeps 84 MB of them in `~/.cache/wmaudit`. Then it
+takes about 2 minutes. Names such as `pusht-50-100` work as well.
+
 Grid9 needs CleanJepa:
 
 ```bash
@@ -224,8 +288,8 @@ pip install "wmaudit[grid9] @ git+https://github.com/plouis01/wmaudit"
 wmaudit grid9-l0
 ```
 
-These commands wrote the three full reports. They read the `scores` folder, so run them in a clone of this repository.
-On an Apple M2, they take about 60, 80 and 10 minutes:
+These commands wrote the four full reports. They read the `scores` folder, so run them in a clone of this repository.
+On an Apple M2, they take about 60, 80, 150 and 10 minutes:
 
 ```bash
 wmaudit tworoom tworoom-50-100 tworoom-75-150 --sizes 10 30 100 300 1000 --scores scores/tworoom-lewm-paper.json --out reports/tworoom
@@ -236,11 +300,17 @@ wmaudit cube cube-from-10 cube-50-100 cube-75-150 --sizes 10 30 100 300 1000 --s
 ```
 
 ```bash
+wmaudit pusht pusht-50-100 pusht-75-150 --sizes 101 303 1010 3030 10100 --scores scores/pusht-lewm-paper.json --out reports/pusht
+```
+
+```bash
 wmaudit grid9 --sizes 10 20 50 100 200 500 --scores scores/grid9-cleanjepa-2026-12-06.json --out reports/grid9
 ```
 
 The Cube report was made with MuJoCo 3.5.0, because its physics match the published data. To get the same numbers,
 install `mujoco==3.5.0`, which needs Python 3.13 or older. From version 3.7 on, about 1 run in 200 ends differently.
+The Push-T report was made with pymunk 7.3.1 for the same reason, so install `pymunk==7.3.1` to get its numbers. From
+version 7.4 on, about 1 run in 8,000 ends differently.
 
 A file of published scores says how many tasks each model solved:
 
@@ -314,8 +384,9 @@ wmaudit mine:Point
 
 The audit even finds a flaw in this example: about 1% of its tasks start at their goal. Three optional methods add to
 the report: `rest_actions` for a do-nothing score, `straight_actions` for walking straight at the goal and
-`best_actions` for the ceiling. See [benchmark.py](src/wmaudit/benchmark.py) for the interface and
-[tworoom.py](src/wmaudit/benchmarks/tworoom.py) for a real adapter.
+`best_actions` for the ceiling. If some training episodes are replays of others, pass `copies` to `Recording`: hiding
+the episode that a task was cut from then hides its replays too. See [benchmark.py](src/wmaudit/benchmark.py) for the
+interface and [tworoom.py](src/wmaudit/benchmarks/tworoom.py) for a real adapter.
 
 ## Score your own model
 
@@ -353,15 +424,17 @@ MyModel())`.
 - The lookup is one simple kind of memory. A high score proves that memory is enough; a low score does not prove that it
   is not. The `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell; in Two-Room, the mean
   brightness of each patch of 14x14 pixels), so noise in the image defeats it.
-- Cube has no images here: the recorded ones are another 19 GB, and `wmaudit` has only the parts of the world that
-  matter for its physics. So there is no image lookup, and the reference policies know more than the published models.
+- Cube and Push-T have no images here: the recorded ones take another 19 GB and 14 GB, and `wmaudit` has only the parts
+  of the worlds that matter for their physics. So there is no image lookup, and the reference policies know more than
+  the published models.
 - Intervals cover the luck of drawing tasks, not the luck of training a model. Most published scores come from one
   training run.
 - The limits that raise a flag are judgement calls. They are at the top of [audit.py](src/wmaudit/audit.py).
 - The library behind LeWM put goals 24 steps ahead instead of 25 before its version 0.1.0, so the paper's scores
-  probably belong to slightly nearer goals. That changes little: random actions then solve 27% in Two-Room and 49% in
-  Cube, and the straight line 93% and 86%. It matters more if every task of Cube starts at step 10: with the nearer
-  goals, 5% of them start solved. LeWM's 5% were reported before that version, so they may be just those.
+  probably belong to slightly nearer goals. That changes little: random actions then solve 27% in Two-Room, 49% in Cube
+  and 4% in Push-T, and the straight line 93%, 86% and 40%. It matters more if every task of Cube starts at step 10:
+  with the nearer goals, 5% of them start solved. LeWM's 5% were reported before that version, so they may be just
+  those.
 
 ## Related work
 
@@ -375,7 +448,8 @@ MyModel())`.
 - [Bhosikar et al.](https://arxiv.org/abs/2611.00427) mislead LeWM with altered goal images. They report that 73% of
   Cube's tasks start solved. That is the count without the cube's height. With it, as in LeWM's evaluation, it is 37%.
 - [PushT-Pro](https://haddyalchaer.com/pusht-pro) reports that a lookup solves 90% of the 50 Push-T tasks it ran LeWM
-  on. That finding is where the idea for this tool comes from.
+  on, and found the 101 replays of each demonstration. It proposes harder tasks, with distant goals and training data
+  from a scripted explorer. The idea for this tool comes from its lookup.
 
 ## Contribute
 
@@ -383,7 +457,7 @@ Is a number here wrong, or is a benchmark missing? Please open an issue. To chan
 run the tests, which take 2 minutes:
 
 ```bash
-pip install -e ".[grid9,cube,test]"
+pip install -e ".[grid9,cube,pusht,test]"
 ```
 
 ```bash
@@ -398,8 +472,9 @@ pytest
 - `src/wmaudit/benchmarks/lewm_tworoom` and `tests/tworoom_images.npz`: [LeWM's data for
   Two-Room](https://huggingface.co/datasets/quentinll/lewm-tworooms)
 - `tests/cube.npz`: [LeWM's data for Cube](https://huggingface.co/datasets/galilai-group/ogb_cube_single)
+- `tests/pusht.npz`: [LeWM's data for Push-T](https://huggingface.co/datasets/galilai-group/lewm-pusht)
 - `src/wmaudit/benchmarks/ogbench_cube`: [OGBench](https://github.com/seohongpark/ogbench). The robot in it comes from
   [MuJoCo Menagerie](https://github.com/google-deepmind/mujoco_menagerie), and is under BSD licences instead
 - `tests/wm_eval`: wm-eval
 
-The Two-Room and Cube scores were read from a figure in [LeWM's paper](https://arxiv.org/abs/2603.19312).
+The Two-Room, Cube and Push-T scores were read from a figure in [LeWM's paper](https://arxiv.org/abs/2603.19312).

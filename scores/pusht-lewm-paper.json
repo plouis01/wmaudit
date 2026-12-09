@@ -1,0 +1,16 @@
+{
+  "source": "LeWM, arXiv 2603.19312v3, Figure 6. The bars are 96 for LeWM, 78 for PLDM, 74.67 for DINO-WM, 92 for DINO-WM with proprioception, 75.3 for GCBC, 20 for GCIQL and 33.3 for GCIVL.",
+  "note": "The bars are means of three training runs on the same 50 tasks (Table 5 gives 96.0 ± 2.83 for LeWM), so they are given as the nearest number of 50. The figure shows 2 for random actions.",
+  "tasks": 50,
+  "solved": {
+    "pusht": {
+      "LeWM": 48,
+      "PLDM": 39,
+      "DINO-WM": 37,
+      "DINO-WM + proprioception": 46,
+      "GCBC": 38,
+      "GCIQL": 10,
+      "GCIVL": 17
+    }
+  }
+}

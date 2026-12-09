@@ -1,0 +1,119 @@
+{
+ "wmaudit": "0.1.0",
+ "results": [
+  {
+   "name": "pusht",
+   "budget": 50,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 18685,
+   "frames": 2336736,
+   "copies": true,
+   "solved": {
+    "do nothing": 3,
+    "random actions": 31,
+    "straight to the goal": 375,
+    "lookup (state)": 997,
+    "lookup (state, own episode and copies hidden)": 631,
+    "best possible": 998
+   },
+   "solved_at_start": 3,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 140,
+   "by_size": {
+    "101": {
+     "lookup (state)": 73
+    },
+    "303": {
+     "lookup (state)": 120
+    },
+    "1010": {
+     "lookup (state)": 318
+    },
+    "3030": {
+     "lookup (state)": 522
+    },
+    "10100": {
+     "lookup (state)": 793
+    }
+   }
+  },
+  {
+   "name": "pusht-50-100",
+   "budget": 100,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 18685,
+   "frames": 2336736,
+   "copies": true,
+   "solved": {
+    "do nothing": 1,
+    "random actions": 10,
+    "straight to the goal": 75,
+    "lookup (state)": 987,
+    "lookup (state, own episode and copies hidden)": 405,
+    "best possible": 988
+   },
+   "solved_at_start": 2,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 50,
+   "by_size": {
+    "101": {
+     "lookup (state)": 39
+    },
+    "303": {
+     "lookup (state)": 63
+    },
+    "1010": {
+     "lookup (state)": 178
+    },
+    "3030": {
+     "lookup (state)": 334
+    },
+    "10100": {
+     "lookup (state)": 694
+    }
+   }
+  },
+  {
+   "name": "pusht-75-150",
+   "budget": 150,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 18685,
+   "frames": 2336736,
+   "copies": true,
+   "solved": {
+    "do nothing": 0,
+    "random actions": 3,
+    "straight to the goal": 43,
+    "lookup (state)": 961,
+    "lookup (state, own episode and copies hidden)": 295,
+    "best possible": 968
+   },
+   "solved_at_start": 0,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 15,
+   "by_size": {
+    "101": {
+     "lookup (state)": 24
+    },
+    "303": {
+     "lookup (state)": 36
+    },
+    "1010": {
+     "lookup (state)": 110
+    },
+    "3030": {
+     "lookup (state)": 258
+    },
+    "10100": {
+     "lookup (state)": 592
+    }
+   }
+  }
+ ]
+}

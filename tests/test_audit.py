@@ -1,5 +1,6 @@
 """The auditor on benchmarks where the right answer is known: hand-made recordings and locks with planted flaws."""
 
+from dataclasses import replace
 from functools import partial
 
 import numpy as np
@@ -86,6 +87,24 @@ def test_skip_source_hides_only_the_own_episode():
     assert not recorded_solutions(Line(0, 2, [walk, [9, 8]], source=0), skip_source=True).any()
     assert recorded_solutions(Line(0, 2, [walk, [9, 8], walk], source=0), skip_source=True).all()
     assert recorded_solutions(Line(0, 2, [walk, [9, 8]], source=1), skip_source=True).all()
+
+
+def test_skip_source_hides_the_copies_of_the_own_episode_too():
+    walk = [0, 1, 2]
+    line = Line(0, 2, [walk, [9, 8], walk], source=0)
+    line.recording = replace(line.recording, copies=np.array([5, 7, 5]))  # The last episode is a copy of the first.
+    assert recorded_solutions(line).all()
+    assert not recorded_solutions(line, skip_source=True).any()
+    assert not rollout(line, Lookup(skip_source=True)).any()
+    np.testing.assert_array_equal(line.recording.first(2).copies, [5, 7])
+    with pytest.raises(ValueError, match="copies needs one entry per episode"):
+        replace(line.recording, copies=np.array([5, 7]))
+    result = audit(lambda seed: line, [0])
+    assert result.solved["lookup (state, own episode and copies hidden)"] == result.recorded_elsewhere == 0
+    assert (
+        "Without their own episode and its copies, 0.0% still"
+        in {c.name: c.text for c in result.checks()}["Tasks cut from training"]
+    )
 
 
 def test_solved_at_the_start_counts_and_takes_no_step():

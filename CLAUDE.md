@@ -8,24 +8,26 @@ training data contains the answers, and how large a difference between two model
 - Python 3.10+. The core and the Two-Room adapter need only numpy.
 - The Grid9 adapter needs torch and `cleanjepa==0.5.1` (pinned: it reads undocumented attributes).
 - The Cube adapter needs `mujoco`, and `pylance` to read its training data: 370 MB, kept in `~/.cache/wmaudit`.
+- The Push-T adapter needs `pymunk`, and `pylance` to read its training data: 84 MB, kept there too.
 
 ## Commands
 
-- Set up: `python3 -m venv .venv && .venv/bin/pip install -e ".[grid9,cube,test]"`
+- Set up: `python3 -m venv .venv && .venv/bin/pip install -e ".[grid9,cube,pusht,test]"`
 - Test: `.venv/bin/python -m pytest` (2 minutes)
 - Fast tests: `.venv/bin/python -m pytest tests/test_stats.py tests/test_audit.py tests/test_cli.py` (20 seconds)
-- Slow tests: `.venv/bin/python -m pytest -m slow` (8 minutes: numbers in README.md that are not in `reports/`. Those on
-  Cube are skipped until `wmaudit cube` has fetched its training data)
+- Slow tests: `.venv/bin/python -m pytest -m slow` (8 minutes: numbers in README.md that are not in `reports/`. Those
+  on Cube and Push-T are skipped until `wmaudit cube` and `wmaudit pusht` have fetched their training data)
 - Lint and format: `ruff check src tests && ruff format src tests`
 - Audit: `.venv/bin/wmaudit tworoom --runs 2` (the commands that write `reports/` are in README.md)
-- CI: `.github/workflows/ci.yml` runs lint and the default tests, on the oldest Python, numpy and MuJoCo allowed and the
-  newest.
+- CI: `.github/workflows/ci.yml` runs lint and the default tests, on the oldest Python, numpy, MuJoCo and pymunk allowed
+  and the newest.
 - Deploy: none yet. Not on PyPI; people install it from GitHub, so `main` has to work.
 
 ## Architecture
 
-- `Benchmark` (tasks, dynamics, success test) holds a `Recording` (training episodes) with one or more `View`s
-  (features for comparing live states with recorded frames, in units of the success tolerance).
+- `Benchmark` (tasks, dynamics, success test) holds a `Recording` (training episodes, and which ones are copies of one
+  another) with one or more `View`s (features for comparing live states with recorded frames, in units of the success
+  tolerance).
 - `rollout` runs a `Policy` on a benchmark. `audit` runs the reference policies over many seeds and counts.
   Optional methods of a benchmark add policies: `rest_actions`, `straight_actions` (no planning), `best_actions`.
   `report` formats the counts and tests published model totals against them (Fisher's exact test, Holm-adjusted).
@@ -37,12 +39,13 @@ training data contains the answers, and how large a difference between two model
 - Every check needs a test where the right answer is known in advance: plant the flaw in `benchmarks/locks.py`.
 - An adapter needs tests against the original benchmark's own code or recordings, and against numbers that others
   published (see `tests/test_grid9.py` and `tests/test_tworoom.py`).
-- Numbers in README.md come from `reports/*.json`, with four exceptions. Those on wm-eval's tasks come from
+- Numbers in README.md come from `reports/*.json`, with five exceptions. Those on wm-eval's tasks come from
   `tests/test_tworoom.py`, those on the kinds of Cube tasks, on Cube's episodes and on the tasks of other papers from
-  `tests/test_cube.py`, and those on distant Grid9 goals from https://github.com/HappyFox001/CleanJepa/issues/154.
+  `tests/test_cube.py`, those on the kinds of Push-T tasks, its demonstrations and LeWM's 50 tasks from
+  `tests/test_pusht.py`, and those on distant Grid9 goals from https://github.com/HappyFox001/CleanJepa/issues/154.
   Those on goals 24 steps ahead are from larger samples, because 1,000 tasks can be 3 points off:
-  `TwoRoom(0, 100_000, 24)`, and `Cube(seed, 50, 24)` for seeds 0 to 99. Regenerate the reports and run the slow tests
-  when the lookup or an adapter changes.
+  `TwoRoom(0, 100_000, 24)`, and `Cube(seed, 50, 24)` and `PushT(seed, 50, 24)` for seeds 0 to 99. Regenerate the
+  reports and run the slow tests when the lookup or an adapter changes.
 - `tests/test_readme.py` runs both Python examples in README.md, so keep them complete.
 
 ## Gotchas
@@ -58,7 +61,7 @@ training data contains the answers, and how large a difference between two model
 - `Grid9PlanningWorld` draws its tasks from `seed` and its dynamics from `seed + 1`, so keep audit seeds far apart.
 - `lewm_tworoom/recording.npz` (3.4 MB) stands for LeWM's 12.8 GB file: `move` gives back its positions bit for bit.
   Keep the rules in float32 and in the same order of operations, or the hashes in `tests/test_tworoom.py` fail.
-- Two-Room and Cube count success only after a step (`start_counts = False`), like stable-worldmodel.
+- Two-Room, Cube and Push-T count success only after a step (`start_counts = False`), like stable-worldmodel.
 - stable-worldmodel put goals `offset - 1` steps ahead before version 0.1.0 (so probably in LeWM's paper), and `offset`
   since then.
 - MuJoCo 3.7 changed how Cube's gripper moves. Versions 3.5 and 3.6 move like the published data, so make `reports/cube`
@@ -67,6 +70,15 @@ training data contains the answers, and how large a difference between two model
   OGBench, or its targets for the motors differ from the recorded ones.
 - `ogbench_cube/world.xml` and `tests/cube.npz` are made by `ogbench_cube/export.py` and `tests/make_cube.py`. Both
   scripts need ogbench 1.2.2, which needs Python 3.12 or older.
+- Push-T's 18,685 episodes are 185 demonstrations, each replayed 101 times with noise. `Recording.copies` groups them,
+  so that hiding the episode a task was cut from hides the other 100 replays too. Without that, all tasks stay leaked.
+- pymunk 7.4 changed Push-T's physics slightly. Versions 6.11 to 7.3 replay the published data alike, so make
+  `reports/pusht` with 7.3.1. From 7.4 on, the slow tests allow a few other outcomes.
+- When stable-worldmodel sets Push-T to a state, it runs the physics for 10 ms: the agent moves on at its recorded
+  speed. `Table` does the same. So the recorded actions miss 3% of goals 75 steps ahead, and `best possible` with them.
+- `tests/pusht.npz` is made by `tests/make_pusht.py`, which needs stable-worldmodel 0.1.1 and pymunk 7.3 or older.
+- Run reports and slow tests one at a time. Their matrix products use every core, so jobs that run side by side slow
+  each other down.
 
 ## Key Files
 
@@ -77,9 +89,11 @@ training data contains the answers, and how large a difference between two model
 - @src/wmaudit/benchmarks/tworoom.py - adapter for LeWM's Two-Room, whose tasks are cut from training episodes
 - @src/wmaudit/benchmarks/cube.py - adapter for LeWM's Cube, a robot arm in MuJoCo. Its tasks are cut the same way, or
   all start at the same frame: `cube-from-10` is a test of grasping
+- @src/wmaudit/benchmarks/pusht.py - adapter for LeWM's Push-T, rebuilt on pymunk. Its tasks are cut from training
+  episodes, which are replays of 185 demonstrations
 - @src/wmaudit/benchmarks/grid9.py - adapter for CleanJepa's Grid9, with an exact solver
 - @scores/grid9-cleanjepa-2026-12-06.json - published totals of seven models (INTACT has two planners, so eight scores)
 - @scores/tworoom-lewm-paper.json - scores read from the bars of Figure 6 in LeWM's paper
-- @scores/cube-lewm-paper.json - the same for Cube
+- @scores/cube-lewm-paper.json and @scores/pusht-lewm-paper.json - the same for Cube and Push-T
 - tests/wm_eval/tworoom.csv - 600 new Two-Room tasks, and how LeWM, random actions and an expert did on each of them in
   the original world (published by wm-eval)

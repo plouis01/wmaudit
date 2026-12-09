@@ -70,10 +70,11 @@ def reference_policies(bench: Benchmark, seed: int) -> dict[str, Policy]:
     policies["random actions"] = Random(np.random.default_rng([seed, 1]))  # Not the stream that draws the tasks.
     if bench.straight_actions() is not None:
         policies["straight to the goal"] = Straight()
+    hidden = "own episode hidden" if bench.recording.copies is None else "own episode and copies hidden"
     for view in bench.recording.views:
         policies[f"lookup ({view})"] = Lookup(view, seed=seed)
         if (bench.source >= 0).any():
-            policies[f"lookup ({view}, own episode hidden)"] = Lookup(view, skip_source=True, seed=seed)
+            policies[f"lookup ({view}, {hidden})"] = Lookup(view, skip_source=True, seed=seed)
     if bench.best_actions(bench.budget) is not None:
         policies["best possible"] = Best()
     return policies
@@ -98,11 +99,12 @@ class Audit:
     runs: int
     episodes: int  # Size of the training data.
     frames: int
+    copies: bool = False  # Whether some episodes are copies of others, which are hidden with them.
     solved: dict[str, int] = field(default_factory=dict)  # By policy.
     solved_at_start: int = 0
     cut_from_training: int = 0
     recorded: int = 0
-    recorded_elsewhere: int = 0  # In an episode other than the one the task was cut from.
+    recorded_elsewhere: int = 0  # In an episode other than the one the task was cut from and its copies.
     by_size: dict[int, dict[str, int]] = field(default_factory=dict)  # Training episodes -> lookup -> tasks solved.
 
     @property
@@ -135,7 +137,8 @@ class Audit:
         gap = stats.detectable_gap(self.tasks)
         lookups = {p: self.rate(p) for p in self.solved if p.startswith("lookup") and "hidden" not in p}
         memory = ", ".join(f"{100 * rate:.1f}% {name.removeprefix('lookup ')}" for name, rate in lookups.items())
-        others = f" Without their own episode, {share(self.recorded_elsewhere)} still have a recorded solution."
+        own = "their own episode and its copies" if self.copies else "their own episode"
+        others = f" Without {own}, {share(self.recorded_elsewhere)} still have a recorded solution."
         low = stats.wilson(round(self.floor * self.total), self.total)[0]
         checks = [
             Check(
@@ -214,8 +217,8 @@ def audit(
         bench = make(seed)
         bench.reset()
         if result is None:
-            lengths = bench.recording.lengths
-            result = Audit(bench.name, bench.budget, len(bench.source), 0, len(lengths), int(lengths.sum()))
+            lengths, copies = bench.recording.lengths, bench.recording.copies is not None
+            result = Audit(bench.name, bench.budget, len(bench.source), 0, len(lengths), int(lengths.sum()), copies)
         result.runs += 1
         result.solved_at_start += int(bench.success().sum())
         cut = int((bench.source >= 0).sum())

@@ -14,14 +14,14 @@ from wmaudit.benchmark import Benchmark
 
 GRID9 = ("l0", "l1", "l2", "l3", "l4", "l5")
 GOALS = r"(-(?P<offset>\d+)-(?P<budget>\d+))?"
-NAMES = "tworoom, cube, cube-from-10, grid9, grid9-l0 to grid9-l5, locks or module:function"
+NAMES = "tworoom, cube, cube-from-10, pusht, grid9, grid9-l0 to grid9-l5, locks or module:function"
 
 
 def find(name: str) -> dict[str, Callable[[int], Benchmark]]:
     """Look up a benchmark by name.
 
-    Names are `tworoom` and `cube`, `tworoom-50-100` and `cube-50-100` (goals 50 steps ahead, a budget of 100 steps; any
-    numbers will do), `cube-from-10` and `cube-50-100-from-10` (every task starts at frame 10 of its episode),
+    Names are `tworoom`, `cube` and `pusht`, `tworoom-50-100` and the like (goals 50 steps ahead, a budget of 100 steps;
+    any numbers will do), `cube-from-10` and `cube-50-100-from-10` (every task starts at frame 10 of its episode),
     `grid9-l0` to `grid9-l5`, `grid9` for all six, `locks`, and `module:function` for your own.
     """
     if name == "locks":
@@ -37,6 +37,11 @@ def find(name: str) -> dict[str, Callable[[int], Benchmark]]:
             from wmaudit.benchmarks.cube import Cube
 
         return {name: partial(Cube, **numbers(match))}
+    if match := re.fullmatch(rf"pusht{GOALS}", name):
+        with packages("pusht"):
+            from wmaudit.benchmarks.pusht import PushT
+
+        return {name: partial(PushT, **numbers(match))}
     levels = GRID9 if name == "grid9" else [lv for lv in GRID9 if name == f"grid9-{lv}"]
     if levels:
         with packages("grid9"):

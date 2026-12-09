@@ -63,7 +63,8 @@ class Lookup:
     Args:
         view: Which features to compare. In "state" the lookup has perfect perception; in a pixel view it gets
             the same inputs as a model that plans from images.
-        skip_source: Ignore the episode a task was cut from, to see what the rest of the data gives away.
+        skip_source: Ignore the episode a task was cut from, and its copies, to see what the rest of the data gives
+            away.
         seed: Breaks the ties.
     """
 
@@ -140,11 +141,13 @@ class Distance:
 
 def goal_distances(bench: Benchmark, view: str, skip_source: bool = False) -> np.ndarray:
     """(B, E, T) distance from every recorded frame to every goal, infinite where the frame may not be used."""
-    distance = Distance(bench.recording.views[view].goals, bench.recording.padding)(bench.goal(view))
-    distance[:, bench.recording.padding] = np.inf
+    recording = bench.recording
+    distance = Distance(recording.views[view].goals, recording.padding)(bench.goal(view))
+    distance[:, recording.padding] = np.inf
     if skip_source:
-        cut = np.flatnonzero(bench.source >= 0)
-        distance[cut, bench.source[cut]] = np.inf
+        copies = np.arange(len(recording.lengths)) if recording.copies is None else recording.copies
+        cut = bench.source >= 0
+        distance[cut[:, None] & (copies[bench.source][:, None] == copies)] = np.inf  # The own episode and its copies.
     return distance
 
 

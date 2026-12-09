@@ -32,11 +32,15 @@ class Recording:
         actions: (E, T, A) the action taken at each frame.
         lengths: (E,) frames in each episode; anything beyond is padding and never used.
         views: Features of the frames by view name. The audit measures overlap in the view called "state".
+        copies: (E,) episodes with the same number are copies of one another, such as replays of one demonstration
+            with different noise. Hiding the episode that a task was cut from hides its copies too. By default, no
+            episode is a copy of another.
     """
 
     actions: np.ndarray
     lengths: np.ndarray
     views: dict[str, View]
+    copies: np.ndarray | None = None
 
     def __post_init__(self) -> None:
         episodes, frames = self.actions.shape[:2]
@@ -44,6 +48,8 @@ class Recording:
             raise ValueError('views needs an entry called "state"')
         if len(self.lengths) != episodes or self.lengths.max() > frames or self.lengths.max() < 2:
             raise ValueError("lengths needs one entry per episode, none above T, and an episode of at least 2 frames")
+        if self.copies is not None and len(self.copies) != episodes:
+            raise ValueError("copies needs one entry per episode")
         for name, view in self.views.items():
             if view.states.shape[:2] != (episodes, frames) or view.goals.shape[:2] != (episodes, frames):
                 raise ValueError(f"view {name!r} does not have the (episodes, frames) shape of the actions")
@@ -59,7 +65,8 @@ class Recording:
     def first(self, episodes: int) -> Recording:
         """The recording cut down to its first few episodes."""
         views = {name: View(view.states[:episodes], view.goals[:episodes]) for name, view in self.views.items()}
-        return Recording(self.actions[:episodes], self.lengths[:episodes], views)
+        copies = None if self.copies is None else self.copies[:episodes]
+        return Recording(self.actions[:episodes], self.lengths[:episodes], views, copies)
 
 
 class Benchmark:

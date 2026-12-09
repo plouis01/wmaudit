@@ -29,6 +29,7 @@ grid9 = ["cleanjepa==0.5.1"]
 # pylance reads the training data, with pyarrow. From Python 3.11 on, pip picks version 26 of that, which needs numpy 2
 # but does not say so.
 cube = ["mujoco>=3.5", "pylance>=15", "numpy>=2; python_version >= '3.11'"]
+pusht = ["pymunk>=7", "pylance>=15", "numpy>=2; python_version >= '3.11'"]
 test = ["pytest>=7", "scipy"]
 
 [project.scripts]

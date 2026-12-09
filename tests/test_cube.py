@@ -11,7 +11,7 @@ mujoco = pytest.importorskip("mujoco")
 
 from make_cube import FIVE_EPISODES, play  # noqa: E402
 
-from wmaudit import Lookup, Random, Rest, Straight, audit, rollout, stats  # noqa: E402
+from wmaudit import Best, Lookup, Random, Rest, Straight, audit, rollout, stats  # noqa: E402
 from wmaudit.benchmarks import cube, find  # noqa: E402
 from wmaudit.benchmarks.cube import ARM, CUBE, FRAMES, TOLERANCE, Cube, command, hands, model  # noqa: E402
 from wmaudit.benchmarks.lewm import draw  # noqa: E402
@@ -121,6 +121,25 @@ def test_other_goals_and_budgets(five):
         Cube(offset=201)
 
 
+def test_tasks_that_all_start_at_the_same_frame(five):
+    """At frame 10, the cube still has to be grasped. Its goal is in the air, so it takes the recorded actions."""
+    ((name, make),) = find("cube-from-10").items()
+    bench = make(0, tasks=10)
+    assert bench.name == name
+    np.testing.assert_array_equal(bench.source, Cube(0, tasks=10).source)
+    np.testing.assert_array_equal(bench.start, five["qpos"][bench.source, 10])
+    np.testing.assert_array_equal(bench.start_velocity, five["qvel"][bench.source, 10])
+    np.testing.assert_array_equal(bench.target, five["qpos"][bench.source, 35, CUBE])
+    assert [rollout(bench, policy).sum() for policy in (Rest(), Straight(), Best())] == [0, 0, 10]
+    ((name, make),) = find("cube-50-100-from-150").items()
+    bench = make(0)
+    assert (bench.name, bench.budget) == (name, 100)
+    np.testing.assert_array_equal(bench.target, five["qpos"][bench.source, FRAMES - 1, CUBE])
+    for frame in (-1, 151):
+        with pytest.raises(ValueError, match=f"no goal is 50 steps after frame {frame}: episodes have 201 frames"):
+            Cube(offset=50, frame=frame)
+
+
 def test_download(forget, monkeypatch, tmp_path, capsys):
     """With a stand-in for Hugging Face that has five episodes, in two pieces."""
     arrow = pytest.importorskip("pyarrow")
@@ -196,6 +215,21 @@ def test_which_kinds_of_tasks_the_policies_solve(everything):
     expected = {"rest": (373, 72, 0), "random": (372, 109, 1), "straight": (373, 420, 53), "lookup": (373, 420, 207)}
     for name, solved in expected.items():
         np.testing.assert_allclose(counts[name], solved, rtol=0, atol=0 if ORIGINAL_PHYSICS else 5)
+
+
+@pytest.mark.slow
+def test_at_frame_10_the_cube_still_has_to_be_grasped(everything):
+    """https://github.com/lucas-maes/le-wm/issues/23 starts LeWM's 50 tasks there, which gives `Cube(42, frame=10)`."""
+    states = TOLERANCE * cube.training_data().views["state"].states
+    at, hand, goal, nearer_goal = states[:, 10, :3], states[:, 10, 3:6], states[:, 35, :3], states[:, 34, :3]
+    gap = np.linalg.norm(at - hand, axis=1)
+    assert gap.min() > 0.09 and np.median(gap) == pytest.approx(0.16, abs=0.005)
+    assert np.median(goal[:, 2] - at[:, 2]) == pytest.approx(0.08, abs=0.005)
+    assert (np.linalg.norm(goal - at, axis=1) <= TOLERANCE).sum() == 10  # They start solved.
+    assert (np.linalg.norm(nearer_goal - at, axis=1) <= TOLERANCE).sum() == 539
+    policies = [Random(np.random.default_rng([42, 1])), Straight(), Lookup(skip_source=True, seed=42)]
+    solved = [rollout(Cube(42, frame=10), policy).sum() for policy in policies]
+    np.testing.assert_allclose(solved, (0, 0, 49), rtol=0, atol=0 if ORIGINAL_PHYSICS else 1)
 
 
 @pytest.mark.slow

@@ -48,14 +48,21 @@ class Cube(Benchmark):
         tasks: Number of tasks.
         offset: Steps from the start of a task to its goal, in the episode that it is cut from.
         budget: Steps allowed per task.
+        frame: Start every task at this frame of its episode, not at a random one. At frame 10, the hand is still on its
+            way to the cube, so the task is to grasp it (as in https://github.com/lucas-maes/le-wm/issues/23).
     """
 
     start_counts = False
 
-    def __init__(self, seed: int = 0, tasks: int = 50, offset: int = 25, budget: int = 50):
+    def __init__(self, seed: int = 0, tasks: int = 50, offset: int = 25, budget: int = 50, frame: int | None = None):
         self.name = "cube" if (offset, budget) == (25, 50) else f"cube-{offset}-{budget}"
         self.budget, self.recording = budget, training_data()
         self.source, self.frame = draw(self.recording.lengths, seed, tasks, offset)
+        if frame is not None:
+            if not 0 <= frame < FRAMES - offset:
+                raise ValueError(f"no goal is {offset} steps after frame {frame}: episodes have {FRAMES} frames")
+            self.name += f"-from-{frame}"
+            self.frame = np.full(tasks, frame)
         _, positions, velocities = episodes()
         self.start = positions[self.source, self.frame].astype(np.float64)
         self.start_velocity = velocities[self.source, self.frame].astype(np.float64)

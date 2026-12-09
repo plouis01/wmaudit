@@ -80,9 +80,10 @@ def test_mistakes_in_the_scores_show_before_the_audit(content, tmp_path, capsys)
     assert "error:" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize(
-    "arguments", [["nothing"], ["no.such.module:make"], [f"{__name__}:absent"], ["locks", "--runs", "0"]]
-)
+MISTAKES = [["nothing"], ["tworoom-from-10"], ["no.such.module:make"], [f"{__name__}:absent"], ["locks", "--runs", "0"]]
+
+
+@pytest.mark.parametrize("arguments", MISTAKES)
 def test_mistakes_are_explained(arguments, capsys):
     with pytest.raises(SystemExit):
         main(arguments)

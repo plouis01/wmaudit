@@ -118,8 +118,8 @@ The tasks are of three kinds. This is how many of the 1,000 belong to each, and 
 | Lookup, without the task's own episode | 373 | 420 | 207 |
 
 - **Few tasks take a grasp.** A model that cannot grasp at all can still solve 79%. Even among the others, there are 53
-  where the open hand is already around the cube and only has to close. To find out whether a model can grasp, score it
-  on the last kind alone.
+  where the open hand is already around the cube and only has to close. For a better test of grasping, see the last
+  point of this list.
 - **No model is clearly better than the straight line.** PLDM, GCIQL and GCIVL are clearly worse. For LeWM, 50 tasks are
   too few to tell. But [another paper](https://arxiv.org/abs/2611.00427) ran its released model on 250 tasks that were
   drawn the same way, and it solved 175. The straight line solves 207 of them (p = 0.001), and the lookup all 250.
@@ -129,9 +129,15 @@ The tasks are of three kinds. This is how many of the 1,000 belong to each, and 
 - **Goals farther ahead help little.** With goals 50 steps ahead and a budget of 100, the straight line still solves
   69%, and the lookup 95% without the task's own episode. With goals 75 steps ahead and a budget of 150, it is 81% and
   97%: the cube is then often back where it was, so 36% of tasks start solved.
+- **Starting every task at step 10 of its episode makes it a test of grasping.** The hand is then still about 16 cm from
+  the cube, and the goal is about 8 cm above it. So the cube has to be grasped in all but 10 of the 10,000 episodes.
+  Random actions solve 0.2% of these tasks, and the straight line 0.1%. Memory is still enough: the lookup solves 99%
+  without the task's own episode. This version is called `cube-from-10` here. To score a model on it, add [one
+  line](https://github.com/lucas-maes/le-wm/issues/23) to LeWM's `eval.py`. The user who proposed that reports about 5%
+  for LeWM, and even that may come from tasks that started solved (see [Limits](#limits)).
 
-This does not show that the models memorise, or that they cannot grasp. But most of these tasks take no grasp, and
-copying solves them all, so the score does not show the opposite either. The full report is in
+This does not show that the models memorise, or that they cannot grasp. But most of the tasks in LeWM's evaluation take
+no grasp, and copying solves them all, so the score does not show the opposite either. The full report is in
 [reports/cube.md](reports/cube.md).
 
 ## Grid9
@@ -205,7 +211,8 @@ wmaudit cube --runs 2
 
 The first time, that reads 370 MB of LeWM's training data from [Hugging
 Face](https://huggingface.co/datasets/galilai-group/ogb_cube_single) and keeps them in `~/.cache/wmaudit`. Then it takes
-about a minute, too. Names such as `cube-50-100` work as well.
+about a minute, too. Names such as `cube-50-100` work as well, and `cube-from-10` starts every task at step 10 of its
+episode.
 
 Grid9 needs CleanJepa:
 
@@ -218,14 +225,14 @@ wmaudit grid9-l0
 ```
 
 These commands wrote the three full reports. They read the `scores` folder, so run them in a clone of this repository.
-On an Apple M2, they take about an hour, 45 minutes and 10 minutes:
+On an Apple M2, they take about 60, 80 and 10 minutes:
 
 ```bash
 wmaudit tworoom tworoom-50-100 tworoom-75-150 --sizes 10 30 100 300 1000 --scores scores/tworoom-lewm-paper.json --out reports/tworoom
 ```
 
 ```bash
-wmaudit cube cube-50-100 cube-75-150 --sizes 10 30 100 300 1000 --scores scores/cube-lewm-paper.json --out reports/cube
+wmaudit cube cube-from-10 cube-50-100 cube-75-150 --sizes 10 30 100 300 1000 --scores scores/cube-lewm-paper.json --out reports/cube
 ```
 
 ```bash
@@ -353,7 +360,8 @@ MyModel())`.
 - The limits that raise a flag are judgement calls. They are at the top of [audit.py](src/wmaudit/audit.py).
 - The library behind LeWM put goals 24 steps ahead instead of 25 before its version 0.1.0, so the paper's scores
   probably belong to slightly nearer goals. That changes little: random actions then solve 27% in Two-Room and 49% in
-  Cube, and the straight line 93% and 86%.
+  Cube, and the straight line 93% and 86%. It matters more if every task of Cube starts at step 10: with the nearer
+  goals, 5% of them start solved. LeWM's 5% were reported before that version, so they may be just those.
 
 ## Related work
 

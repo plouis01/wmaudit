@@ -13,28 +13,30 @@ from pathlib import Path
 from wmaudit.benchmark import Benchmark
 
 GRID9 = ("l0", "l1", "l2", "l3", "l4", "l5")
-NAMES = "tworoom, cube, grid9, grid9-l0 to grid9-l5, locks or module:function"
+GOALS = r"(-(?P<offset>\d+)-(?P<budget>\d+))?"
+NAMES = "tworoom, cube, cube-from-10, grid9, grid9-l0 to grid9-l5, locks or module:function"
 
 
 def find(name: str) -> dict[str, Callable[[int], Benchmark]]:
     """Look up a benchmark by name.
 
     Names are `tworoom` and `cube`, `tworoom-50-100` and `cube-50-100` (goals 50 steps ahead, a budget of 100 steps; any
-    numbers will do), `grid9-l0` to `grid9-l5`, `grid9` for all six, `locks`, and `module:function` for your own.
+    numbers will do), `cube-from-10` and `cube-50-100-from-10` (every task starts at frame 10 of its episode),
+    `grid9-l0` to `grid9-l5`, `grid9` for all six, `locks`, and `module:function` for your own.
     """
     if name == "locks":
         from wmaudit.benchmarks.locks import Locks
 
         return {name: Locks}
-    if re.fullmatch(r"(tworoom|cube)(-\d+-\d+)?", name):
-        world, *numbers = name.split("-")
-        if world == "tworoom":
-            from wmaudit.benchmarks.tworoom import TwoRoom as World
-        else:
-            with packages("cube"):
-                from wmaudit.benchmarks.cube import Cube as World
+    if match := re.fullmatch(rf"tworoom{GOALS}", name):
+        from wmaudit.benchmarks.tworoom import TwoRoom
 
-        return {name: partial(World, **dict(zip(("offset", "budget"), map(int, numbers))))}
+        return {name: partial(TwoRoom, **numbers(match))}
+    if match := re.fullmatch(rf"cube{GOALS}(-from-(?P<frame>\d+))?", name):
+        with packages("cube"):
+            from wmaudit.benchmarks.cube import Cube
+
+        return {name: partial(Cube, **numbers(match))}
     levels = GRID9 if name == "grid9" else [lv for lv in GRID9 if name == f"grid9-{lv}"]
     if levels:
         with packages("grid9"):
@@ -47,6 +49,11 @@ def find(name: str) -> dict[str, Callable[[int], Benchmark]]:
             sys.path.insert(0, here)  # An installed command does not look in the current folder by itself.
         return {name: getattr(importlib.import_module(module), function)}
     raise ValueError(f"unknown benchmark {name!r}: use {NAMES}")
+
+
+def numbers(match: re.Match[str]) -> dict[str, int]:
+    """The numbers that a name gives, by what they mean."""
+    return {key: int(value) for key, value in match.groupdict().items() if value}
 
 
 @contextmanager

@@ -39,6 +39,43 @@
    }
   },
   {
+   "name": "cube-from-10",
+   "budget": 50,
+   "tasks": 50,
+   "runs": 20,
+   "episodes": 10000,
+   "frames": 2010000,
+   "solved": {
+    "do nothing": 1,
+    "random actions": 2,
+    "straight to the goal": 1,
+    "lookup (state)": 1000,
+    "lookup (state, own episode hidden)": 991,
+    "best possible": 1000
+   },
+   "solved_at_start": 1,
+   "cut_from_training": 1000,
+   "recorded": 1000,
+   "recorded_elsewhere": 1000,
+   "by_size": {
+    "10": {
+     "lookup (state)": 419
+    },
+    "30": {
+     "lookup (state)": 633
+    },
+    "100": {
+     "lookup (state)": 794
+    },
+    "300": {
+     "lookup (state)": 905
+    },
+    "1000": {
+     "lookup (state)": 957
+    }
+   }
+  },
+  {
    "name": "cube-50-100",
    "budget": 100,
    "tasks": 50,

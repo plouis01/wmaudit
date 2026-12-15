@@ -38,6 +38,9 @@ training data contains the answers, and how large a difference between two model
 - `rollout` runs a `Policy` on a benchmark. `audit` runs the reference policies over many seeds and counts.
   Optional methods of a benchmark add policies: `rest_actions`, `straight_actions` (no planning), `best_actions`.
   `report` formats the counts and tests published model totals against them (Fisher's exact test, Holm-adjusted).
+- `Benchmark.discrete` says that recorded frames repeat exactly, as on a grid (`Grid9`, `Locks`). The audit then also
+  runs `PlanningLookup`, "lookup with planning" in reports: identical frames are one state, and it plans on the recorded
+  moves.
 - Everything is batched over tasks (B). Recordings are padded to (episodes, frames, features).
 
 ## Conventions
@@ -48,15 +51,16 @@ training data contains the answers, and how large a difference between two model
   and the audit counts the tasks cut from them, and those whose episode has copies in training.
 - An adapter needs tests against the original benchmark's own code or recordings, and against numbers that others
   published (see `tests/test_grid9.py` and `tests/test_tworoom.py`).
-- Numbers in README.md come from `reports/*.json`, with six exceptions. Those on wm-eval's tasks come from
+- Numbers in README.md come from `reports/*.json`, with seven exceptions. Those on wm-eval's tasks come from
   `tests/test_tworoom.py`, those on the kinds of Cube tasks, on Cube's episodes and on the tasks of other papers from
   `tests/test_cube.py`, those on the kinds of Push-T tasks, its demonstrations and LeWM's 50 tasks from
   `tests/test_pusht.py`, those on CLEAR-LeWM's Reacher tasks and on Reacher's training data from
-  `tests/test_reacher.py`, and those on CLEAR-LeWM's lists of tasks, random runs, held-out split and the wall in its
-  Two-Room tasks from `tests/test_clear_lewm.py`. Those on goals 24 steps ahead are from larger samples, because 1,000
-  tasks can be 3 points off: `TwoRoom(0, 100_000, 24)`, and `Cube(seed, 50, 24)`, `PushT(seed, 50, 24)` and
-  `Reacher(seed, 50, 24)` for seeds 0 to 99, with random actions drawn from `default_rng([seed, 1])` in Reacher.
-  Regenerate the reports and run the slow tests when the lookup or an adapter changes.
+  `tests/test_reacher.py`, those on how often Grid9's frames and moves repeat from `tests/test_grid9.py`, and those on
+  CLEAR-LeWM's lists of tasks, random runs, held-out split and the wall in its Two-Room tasks from
+  `tests/test_clear_lewm.py`. Those on goals 24 steps ahead are from larger samples, because 1,000 tasks can be 3 points
+  off: `TwoRoom(0, 100_000, 24)`, and `Cube(seed, 50, 24)`, `PushT(seed, 50, 24)` and `Reacher(seed, 50, 24)` for seeds
+  0 to 99, with random actions drawn from `default_rng([seed, 1])` in Reacher. Regenerate the reports and run the slow
+  tests when the lookup or an adapter changes.
 - `tests/test_readme.py` runs both Python examples in README.md, so keep them complete.
 
 ## Gotchas
@@ -68,6 +72,9 @@ training data contains the answers, and how large a difference between two model
 - Ties between recorded segments are common in small worlds. `Lookup` picks at random among those within `Lookup.TIE`.
   A fixed order is a hidden choice: on L4's published tasks, "first recorded wins" scored 90% and other orders 72-78%.
 - `Lookup.search` skips episodes that cannot win. Its choices must stay those of the brute-force test, ties included.
+- `PlanningLookup` matches frames by their bytes, so live features must equal recorded ones bit for bit. It draws its
+  random actions from `[seed, 1]`, like the random policy, so where no frame repeats (L2's images) both solve the same
+  tasks.
 - `benchmarks/cleanjepa_grid9/grid9_env.py` is an unmodified copy. Do not edit or format it.
 - `Grid9PlanningWorld` draws its tasks from `seed` and its dynamics from `seed + 1`, so keep audit seeds far apart.
 - Distant Grid9 goals (`Grid9(far=True)`, CleanJepa's `--far`) are slow to draw. CleanJepa redraws every task until all
@@ -142,7 +149,7 @@ training data contains the answers, and how large a difference between two model
 
 - @src/wmaudit/audit.py - rollouts, checks, flag limits
 - @src/wmaudit/report.py - the Markdown report, comparison with published scores
-- @src/wmaudit/policies.py - the lookup and the other reference policies
+- @src/wmaudit/policies.py - the lookups and the other reference policies
 - @src/wmaudit/benchmark.py - the interface for new benchmarks
 - @src/wmaudit/benchmarks/tworoom.py - adapter for LeWM's Two-Room, whose tasks are cut from training episodes.
   `tworoom-moderate` and `tworoom-strict` follow CLEAR-LeWM's protocols, with its wall

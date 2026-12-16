@@ -9,6 +9,7 @@ import numpy as np
 
 from wmaudit import stats
 from wmaudit.benchmark import Benchmark
+from wmaudit.moved import MovedLookup, moved_as_declared, moved_solutions
 from wmaudit.policies import (
     Best,
     Distance,
@@ -31,8 +32,11 @@ MAX_LOOKUP = 0.5  # The same for a lookup.
 MAX_RECORDED = 0.1  # Share of tasks whose solution may be in the training data.
 MIN_CEILING = 0.99  # Share of tasks that the best policy should solve.
 MAX_GAP = 0.1  # True difference between two models that the benchmark may fail to notice.
+MIN_ALIKE = 0.4  # Share of moved pieces that should go where the benchmark's `symmetry` says.
+MIN_TRIED = 0.25  # Share of tasks from whose start such a piece has to fit, to find that out.
 
 PLANNING = "lookup with planning"  # The name of `PlanningLookup` in reports.
+MOVED = "lookup with moved pieces"  # And that of `MovedLookup`.
 
 
 def rollout(bench: Benchmark, policy: Policy) -> np.ndarray:
@@ -75,20 +79,22 @@ def reference_policies(bench: Benchmark, seed: int) -> dict[str, Policy]:
     if bench.straight_actions() is not None:
         policies["straight to the goal"] = Straight()
     hidden = "own episode hidden" if bench.recording.copies is None else "own episode and copies hidden"
-    for kind, lookup in lookup_kinds(bench).items():
-        for view in bench.recording.views:
-            policies[f"{kind} ({view})"] = lookup(view, seed=seed)
-            if exposed(bench).any():  # Otherwise hiding them changes nothing.
-                policies[f"{kind} ({view}, {hidden})"] = lookup(view, skip_source=True, seed=seed)
+    for kind, lookup, view in lookup_kinds(bench):
+        policies[f"{kind} ({view})"] = lookup(view, seed=seed)
+        if exposed(bench).any():  # Otherwise hiding them changes nothing.
+            policies[f"{kind} ({view}, {hidden})"] = lookup(view, skip_source=True, seed=seed)
     if bench.best_actions(bench.budget) is not None:
         policies["best possible"] = Best()
     return policies
 
 
-def lookup_kinds(bench: Benchmark) -> dict[str, type[Lookup | PlanningLookup]]:
-    """The policies that only remember the training data, by the name used in reports. Planning on it takes frames that
-    repeat."""
-    return {"lookup": Lookup, PLANNING: PlanningLookup} if bench.discrete else {"lookup": Lookup}
+def lookup_kinds(bench: Benchmark) -> list[tuple[str, type[Lookup | PlanningLookup | MovedLookup], str]]:
+    """The policies that only remember the training data: for each, the name used in reports, its class and its view.
+    Planning on the data takes frames that repeat, and moving its pieces takes a view with a `symmetry`."""
+    kinds = [("lookup", Lookup, view) for view in bench.recording.views]
+    if bench.discrete:
+        kinds += [(PLANNING, PlanningLookup, view) for view in bench.recording.views]
+    return kinds + [(MOVED, MovedLookup, view) for view in bench.symmetry]
 
 
 @dataclass(frozen=True)
@@ -122,6 +128,11 @@ class Audit:
     recorded: int = 0
     recorded_elsewhere: int = 0  # In an episode other than the one the task was cut from and its copies.
     by_size: dict[int, dict[str, int]] = field(default_factory=dict)  # Training episodes -> lookup -> tasks solved.
+    # Only for benchmarks with a `symmetry`:
+    recorded_moved: int | None = None  # Tasks with a recorded solution, as it is or once a piece is moved there.
+    recorded_moved_elsewhere: int | None = None  # The same in other episodes, like `recorded_elsewhere`.
+    # View -> way to turn and mirror pieces -> how many went where the symmetry says, and how many were tried.
+    moved_as_declared: dict[str, dict[str, list[int]]] | None = None
 
     @property
     def total(self) -> int:
@@ -155,14 +166,23 @@ class Audit:
 
         gap = stats.detectable_gap(self.tasks)
         lookups = [p for p in self.solved if p.startswith("lookup") and "hidden" not in p]
-        planning = [p for p in lookups if p.startswith(PLANNING)]
-        memory = f"Copying recorded actions solves {rates([p for p in lookups if p not in planning], 'lookup ')}. "
+        planning, moved = ([p for p in lookups if p.startswith(kind)] for kind in (PLANNING, MOVED))
+        memory = (
+            f"Copying recorded actions solves {rates([p for p in lookups if p not in planning + moved], 'lookup ')}. "
+        )
+        if moved:
+            memory += f"Moving recorded pieces to where they are needed solves {rates(moved, MOVED + ' ')}. "
         if planning:
             memory += f"Planning on the recorded moves solves {rates(planning, PLANNING + ' ')}. Memory and planning"
         else:
             memory += "Memory alone"
+        contains = f"The training data contains a solution to {share(self.recorded)} of tasks"
         own = "their own episode and its copies" if self.copies else "their own episode"
-        others = f" Without {own}, {share(self.recorded_elsewhere)} still have a recorded solution."
+        others = f" Without {own}, {share(self.recorded_elsewhere)} still have a recorded solution"
+        if self.recorded_moved is not None:
+            contains += f", and to at least {share(self.recorded_moved)} if a piece of it may be moved"
+            others += f", and at least {share(self.recorded_moved_elsewhere)} if a piece may be moved"
+        others += "."
         low = stats.wilson(round(self.floor * self.total), self.total)[0]
         checks = [
             Check(
@@ -194,9 +214,10 @@ class Audit:
             ),
             Check(
                 "Recorded solutions",
-                self.recorded > MAX_RECORDED * self.total,
-                f"The training data contains a solution to {share(self.recorded)} of tasks.",
+                max(self.recorded, self.recorded_moved or 0) > MAX_RECORDED * self.total,
+                f"{contains}.",
             ),
+            *(self.symmetry_check(view) for view in self.moved_as_declared or ()),
             Check(
                 "Tasks cut from training",
                 self.cut_from_training > 0,
@@ -226,6 +247,34 @@ class Audit:
         )
         return checks
 
+    def symmetry_check(self, view: str) -> Check:
+        """Whether recorded pieces went where the benchmark's `symmetry` says: all of them, the mirrored ones, and those
+        that were moved in each single way. If not, moving pieces solves fewer tasks than it could, and the benchmark
+        looks better than it is."""
+
+        def percent(count: list[int]) -> str:
+            return f"{100 * count[0] / count[1]:.1f}%"
+
+        ways = self.moved_as_declared[view]
+        groups = {"": ways, "mirrored": [way for way in ways if "mirrored" in way], **{way: [way] for way in ways}}
+        counts = {name: [sum(ways[way][i] for way in group) for i in (0, 1)] for name, group in groups.items()}
+        tried = counts[""][1]
+        if tried < MIN_TRIED * self.total:
+            text = f"Only {tried:,} of {self.total:,} starts have room for a recorded piece that can test `symmetry`. "
+            text += "`fits` may be too strict."
+        else:
+            text = (
+                f"Of {tried:,} recorded pieces that were moved to a start and tried, {percent(counts[''])} went where "
+            )
+            highest = {name: stats.wilson(*count)[1] for name, count in counts.items() if count[1]}
+            worst = min(highest, key=highest.get)
+            if highest[worst] >= MIN_ALIKE:
+                return Check(f"Symmetry ({view})", False, text + "they should.")
+            text += "they should"
+            text += f", and only {percent(counts[worst])} of the {counts[worst][1]:,} {worst}. " if worst else ". "
+            text += "`symmetry` or `fits` may be wrong, or chance decides too much here."
+        return Check(f"Symmetry ({view})", True, text + " So moving pieces may solve more than this audit shows.")
+
 
 def audit(
     make: Callable[[int], Benchmark],
@@ -251,17 +300,30 @@ def audit(
             lengths, copies = recording.lengths[training], recording.copies is not None
             result = Audit(bench.name, bench.budget, len(source), 0, len(lengths), int(lengths.sum()), copies)
             result.heldout = int((~training).sum())
+            if bench.symmetry:
+                result.recorded_moved = result.recorded_moved_elsewhere = 0
+                result.moved_as_declared = {view: {} for view in bench.symmetry}
         result.runs += 1
         result.seeds.append(seed)
         result.solved_at_start += int(bench.success().sum())
         cut, seen = source >= 0, exposed(bench)
         held = cut & ~training[np.maximum(source, 0)]
-        recorded = int(recorded_solutions(bench).sum())
+        recorded = recorded_solutions(bench)
+        elsewhere = recorded_solutions(bench, skip_source=True) if seen.any() else recorded
         result.cut_from_training += int((cut & ~held).sum())
         result.cut_from_heldout += int(held.sum())
         result.copies_in_training += int((held & seen).sum())
-        result.recorded += recorded
-        result.recorded_elsewhere += int(recorded_solutions(bench, skip_source=True).sum()) if seen.any() else recorded
+        result.recorded += int(recorded.sum())
+        result.recorded_elsewhere += int(elsewhere.sum())
+        if bench.symmetry:
+            view = "state" if "state" in bench.symmetry else next(iter(bench.symmetry))
+            moved = recorded | moved_solutions(bench, view)
+            again = elsewhere | moved_solutions(bench, view, skip_source=True) if seen.any() else moved
+            result.recorded_moved += int(moved.sum())
+            result.recorded_moved_elsewhere += int(again.sum())
+            for view, ways in result.moved_as_declared.items():
+                for way, counts in moved_as_declared(bench, view, seed).items():
+                    ways[way] = [a + b for a, b in zip(ways.get(way, (0, 0)), counts)]
         for name, policy in {**reference_policies(bench, seed), **(policies or {})}.items():
             solved = rollout(bench, policy)
             result.solved[name] = result.solved.get(name, 0) + int(solved.sum())
@@ -270,10 +332,9 @@ def audit(
         for size in (size for size in sizes if size < training.sum()):
             bench.recording = everything.first(size)
             solved = result.by_size.setdefault(size, {})
-            for kind, lookup in lookup_kinds(bench).items():
-                for view in everything.views:
-                    name = f"{kind} ({view})"
-                    solved[name] = solved.get(name, 0) + int(rollout(bench, lookup(view, seed=seed)).sum())
+            for kind, lookup, view in lookup_kinds(bench):
+                name = f"{kind} ({view})"
+                solved[name] = solved.get(name, 0) + int(rollout(bench, lookup(view, seed=seed)).sum())
         bench.recording = everything
     if result is None:
         raise ValueError("audit needs at least one seed")

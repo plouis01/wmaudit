@@ -134,12 +134,17 @@ def title(policy: str) -> str:
 def summary(audits: list[Audit]) -> str:
     names = list(dict.fromkeys(name for audit in audits for name in audit.solved))
     names.sort(key=lambda name: name == "best possible")  # Last, as in the table of each benchmark.
+    moved = any(audit.recorded_moved is not None for audit in audits)  # Whether any benchmark has a `symmetry`.
     rows = []
     for audit in audits:
         rates = [percent(audit.rate(name)) if name in audit.solved else "n/a" for name in names]
         flags = ", ".join(check.name.lower() for check in audit.checks() if check.flagged)
-        rows.append([audit.name, *rates, percent(audit.recorded / audit.total), flags or "none"])
-    header = ["Benchmark", *map(title, names), "Solution in training data", "Flags"]
+        rates.append(percent(audit.recorded / audit.total))
+        if moved:
+            rates.append("n/a" if audit.recorded_moved is None else percent(audit.recorded_moved / audit.total))
+        rows.append([audit.name, *rates, flags or "none"])
+    header = ["Benchmark", *map(title, names), "Solution in training data"]
+    header += ["Solution if pieces may be moved"] * moved + ["Flags"]
     return "Share of tasks solved by policies that learn nothing:\n\n" + table(header, rows)
 
 

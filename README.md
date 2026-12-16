@@ -14,8 +14,8 @@ from the training data solves all of them.
 | Are tasks solved before they begin? | Tests every start |
 | What does chance score? | Does nothing, then acts at random |
 | Do the tasks take planning? | Heads straight for the goal as if nothing were in the way, if the benchmark says how |
-| What does memory score? | Copies actions from the training data: [the lookup](#the-lookup). Where frames repeat exactly, also plans on the recorded moves |
-| Are the answers in the training data? | Searches for a recorded way from start to goal within the budget |
+| What does memory score? | Copies actions from the training data: [the lookup](#the-lookup). Where frames repeat exactly, also plans on the recorded moves. If the benchmark says how its world may be moved, also copies pieces that were recorded elsewhere, turned or mirrored |
+| Are the answers in the training data? | Searches for a recorded way from start to goal within the budget, as it is, or moved if the benchmark says how |
 | What is the best possible score? | Runs the benchmark's exact solver, if it has one |
 | Which differences between models are real? | Computes what the number of tasks can tell apart |
 
@@ -528,6 +528,32 @@ of reaching the goal within the steps left. It learns nothing either: it knows o
 random where they show no way to the goal. If this one scores 80%, a model that scores 70% may well be planning, but the
 benchmark cannot show that it knows more than the moves in its training data.
 
+Both miss answers that were recorded at another place. But a push from the left is the same push anywhere on a table. So
+there is also a `lookup with moved pieces`, if a benchmark says [how its world may be
+moved](#if-your-world-is-the-same-in-many-places). It shifts, turns and mirrors recorded pieces to where the task is
+now, and leaves out those that do not fit there. Of the rest, it picks the one that starts most like the current state
+and ends closest to the goal. If that one should reach the goal, it is played as long as it still should, and otherwise
+for three steps. Then the lookup looks again.
+
+- **It finds** a way that was recorded at another place, in another direction or mirrored, as far as the benchmark
+  allows it. That can be all that a task takes, where the other two find nothing.
+- **It does not plan** further than one piece of up to 50 steps. It misses a way that takes several, if the first one
+  leads away from the goal. In a test world where every way was recorded in two halves, it solves nothing. Once a
+  planner tells it where to go first, it solves everything.
+- **It takes pieces as they are.** It does not stretch or bend them, and it only knows the changes that the benchmark
+  declares.
+- **It does not compare everything.** It tries only the recorded starts that are most like the current state, on average
+  8,192 for each way to turn and mirror them. From its 17th look at a task on, it tries only an eighth of that, or long
+  tasks would take very long. In a large recording, a better piece can be among the others.
+
+The search for recorded solutions then looks for moved pieces as well. Where a moved piece should end does not settle
+whether it solves a task: it may miss the goal because it slid along a wall where it was recorded, or be led there by a
+wall that it did not have. So this search plays up to five pieces for each task, those that should come closest to the
+goal, and counts the tasks that one of them solves. That is a lower limit. In a world with many walls, it can miss most
+of the tasks that some piece solves.
+
+None of the five benchmarks above says yet how it may be moved, so their reports show none of this.
+
 ## Audit your own benchmark
 
 Describe the tasks and the training data in one class. This one is complete; save it as `mine.py`:
@@ -591,6 +617,68 @@ grid, set `discrete = True`, and the audit also runs the [lookup with planning](
 [benchmark.py](https://github.com/plouis01/wmaudit/blob/main/src/wmaudit/benchmark.py) for the interface and
 [tworoom.py](https://github.com/plouis01/wmaudit/blob/main/src/wmaudit/benchmarks/tworoom.py) for a real adapter.
 
+### If your world is the same in many places
+
+Then a model can solve a task by copying what was recorded elsewhere, and the plain lookup does not show it. So say how
+recorded pieces may be moved, and the audit also runs the [lookup with moved pieces](#the-lookup). The square of the
+example is the same everywhere, up to its border. Save this as `movable.py`, next to `mine.py`:
+
+```python
+from mine import TOLERANCE, Point
+from wmaudit import Symmetry
+
+
+class Movable(Point):
+    """The same tasks, and how recorded pieces may be moved."""
+
+    symmetry = {"state": Symmetry("XY", "xy", "uv", turns=4, mirror=True)}
+
+    def fits(self, view, task, paths):
+        """(N, L, 2) the states that N moved pieces lead through -> (N,) whether each piece stays in the square."""
+        positions = paths * TOLERANCE
+        return ((positions > -0.001) & (positions < 1.001)).all((1, 2))
+```
+
+```bash
+wmaudit movable:Movable
+```
+
+Copying moved pieces solves 84% of the tasks, and copying them as they are 79%. A single recorded piece solves at least
+70% of the tasks once it is moved, and 22% as it is.
+
+`Symmetry` says what each column is: of the states, of the goals and of the actions. `xy` is a place, `uv` a direction,
+a speed or a step, and `.` a number that stays the same, such as a height. Capitals mark what pieces are seen from: each
+is shifted so that it starts where that place is now. Here that is the agent. If the agent pushes something, mark the
+place of that thing instead, and its direction as `UV`. Take states that list the place of an agent, the place of a
+block and the direction of the block: with `Symmetry("xyXYUV", "xyxyuv", "uv")`, a recorded push is tried from the same
+side of the block, wherever the block is and however it is turned. `turns=4` allows quarter turns, `mirror=True`
+mirrored pieces, and `grid=2` shifts pieces by whole cells of size 2 only, as a maze needs. `fits` says which moved
+pieces the world has room for. Without it, the audit also tries those that run into a wall.
+
+**The audit tests what you declare.** From the start of every task, it plays a random recorded piece that was moved
+there, and looks whether it leads to where it should. If too few do, it raises a flag: the lookup then misses answers,
+and your benchmark looks better than it is. No flag does not prove that all is right:
+
+- 40% of the pieces are enough to pass, because walls and small differences at the start lead some astray anyway. So a
+  mistake that changes little goes unnoticed, and often also a `fits` that is missing or lets pieces through walls.
+- Some mistakes hardly change what pieces do, but make the lookup pick the wrong ones: a `grid` that is missing or has
+  the wrong size, or a place that should move with a piece but is declared as two plain numbers. The test does not
+  notice them.
+- It does not look at the columns of the goals.
+- It cannot know what you left out, such as turns that your world would allow.
+
+And where chance decides much of what an action does, it raises the flag even if all is right.
+
+**Check that the lookup copies well in your world,** before you trust a low score. Give it a planner: let `goal` return
+the next place to go to on the way to the real goal, and run `rollout(bench, MovedLookup())`. The lookup reads the goal
+again at every step. If it now solves nearly every task, it copies well, and a low score without the planner means that
+copying one piece after another is not enough. If it does not, look for a mistake in what you declared, such as a
+missing `grid` or a place that does not move along.
+
+A planner does not show every mistake either: with a `grid` of the wrong size, the lookup can still follow it. So if you
+are not sure what to declare, audit each version, and believe the one that solves the most tasks. Every piece is played
+in your world as it is, so a wrong declaration can hide answers, but never invent one.
+
 ## Score your own model
 
 Wrap it in a class with two methods, and it gets the same tasks as the reference policies. This one does nothing yet:
@@ -627,6 +715,7 @@ MyModel())`.
 - The lookup is one simple kind of memory. A high score proves that memory is enough; a low score does not prove that it
   is not. Grid9's distant goals show how far off it can be: on L1, copying solves 10% from images, and planning on the
   same recorded moves 97.5%. The lookup with planning needs frames that repeat exactly, so only Grid9 has it. The
+  lookup with moved pieces needs a benchmark that says how its world may be moved, which none of the five does yet. The
   `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell; in Two-Room, the mean
   brightness of each patch of 14x14 pixels), so noise in the image defeats it.
 - Cube, Push-T and Reacher have no images here: the recorded ones take another 19 GB, 14 GB and 17 GB, and `wmaudit` has
@@ -667,7 +756,7 @@ MyModel())`.
 ## Contribute
 
 Is a number here wrong, or is a benchmark missing? Please open an issue. To change the code, install it from a clone and
-run the tests, which take 2 minutes:
+run the tests, which take 3 minutes:
 
 ```bash
 pip install -e ".[grid9,cube,pusht,reacher,test]"

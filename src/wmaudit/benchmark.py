@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import re
+from collections.abc import Mapping
 from dataclasses import dataclass
+from types import MappingProxyType
 
 import numpy as np
 
@@ -81,6 +84,69 @@ class Recording:
         return Recording(self.actions[:end], self.lengths[:end], views, copies, heldout)
 
 
+@dataclass(frozen=True)
+class Symmetry:
+    """How recorded pieces may be moved in a view without changing what their actions do.
+
+    Three strings say what each column is, of the view's states, of its goals and of the actions:
+
+    - `xy`, two columns: a place in the plane. It is shifted and turned with a piece.
+    - `uv`, two columns: a direction, a speed or a step in the same plane. It is only turned. Give an angle as its
+      cosine and sine.
+    - `.`, one column: a number that stays the same, such as a height, or how far a hand is closed.
+
+    In `state`, capitals mark what pieces are seen from. A piece is shifted so that its `XY` starts where that place is
+    now, and turned so that its `UV` starts in the direction that this has now. With "xyXYUV" for an agent, a block and
+    the block's direction, a recorded push is tried from the same side of the block, wherever that is and however it is
+    turned. Without `XY`, pieces are not shifted, only turned and mirrored about (0, 0). Without `UV`, they are turned
+    only as `turns` allows.
+
+    All places need the same origin and the same unit. The view has to show everything that decides what actions do,
+    such as speeds, or pieces that start alike go on differently. What depends on the place, such as its walls, is for
+    `Benchmark.fits`.
+
+    Attributes:
+        state: The columns of `View.states`.
+        goal: The columns of `View.goals`.
+        action: The columns of `Recording.actions`.
+        turns: In how many directions a piece may be turned, such as 4 for quarter turns. A turned action can be larger
+            than the benchmark allows, so `Benchmark.step` has to clip it as it would clip a model's.
+        mirror: Whether pieces may be mirrored as well: x becomes -x, or with `UV`, what was left of that direction is
+            right of it. Not if another number would have to change its sign, such as an action that turns a hand.
+        grid: The size of a cell, in a world where pieces may only be shifted by whole cells, such as a maze. One corner
+            of a cell is at (0, 0).
+    """
+
+    state: str
+    goal: str
+    action: str
+    turns: int = 1
+    mirror: bool = False
+    grid: float | None = None
+
+    def __post_init__(self) -> None:
+        for name, letters, known in (
+            ("state", self.state, ("xy", "uv", ".", "XY", "UV")),
+            ("goal", self.goal, ("xy", "uv", ".")),
+            ("action", self.action, ("xy", "uv", ".")),
+        ):
+            if not re.fullmatch(f"({'|'.join(map(re.escape, known))})+", letters):
+                raise ValueError(f"{name}={letters!r} has to describe every column with one of {' '.join(known)}")
+        if self.state.count("XY") > 1 or self.state.count("UV") > 1:
+            raise ValueError(f"state={self.state!r} marks more than one XY or UV, but pieces are seen from one thing")
+        if self.turns < 1 or self.turns != int(self.turns):
+            raise ValueError(f"turns={self.turns} has to be a whole number, 1 or more")
+        if "UV" in self.state and self.turns > 1:
+            raise ValueError("pieces are turned with UV already, so leave out turns")
+        if not ("XY" in self.state or "UV" in self.state or self.turns > 1 or self.mirror):
+            raise ValueError("this symmetry moves nothing: mark a place with XY or a direction with UV, or set turns")
+        if self.grid is not None:
+            if self.grid <= 0:
+                raise ValueError(f"grid={self.grid} has to be the size of a cell")
+            if "XY" not in self.state or "UV" in self.state or self.turns not in (1, 2, 4):
+                raise ValueError("with a grid, mark a place with XY and allow no turns but quarter turns")
+
+
 class Benchmark:
     """B goal-reaching tasks that run side by side, and the recording their models are trained on.
 
@@ -95,6 +161,8 @@ class Benchmark:
         start_counts: Whether a task that starts at its goal is solved at once. If not, a step has to end there.
         discrete: Whether the world has a limited number of states and actions, like a grid, so that recorded frames
             repeat exactly. The audit then also tries a lookup that plans on the recorded moves.
+        symmetry: How recorded pieces may be moved, by the name of the view that shows it. The audit then also tries a
+            lookup that moves them to where they are needed.
     """
 
     name: str
@@ -103,6 +171,7 @@ class Benchmark:
     source: np.ndarray
     start_counts: bool = True
     discrete: bool = False
+    symmetry: Mapping[str, Symmetry] = MappingProxyType({})
 
     def reset(self) -> None:
         """Put every task back at its start."""
@@ -139,3 +208,16 @@ class Benchmark:
     def best_actions(self, steps_left: int) -> np.ndarray | None:
         """(B, A) actions of the best known policy, which may use hidden state, or None if there is none."""
         return None
+
+    def fits(self, view: str, task: int, paths: np.ndarray) -> np.ndarray:
+        """(N,) bool, whether the world of a task leaves room for N recorded pieces that were moved there.
+
+        By default it always does. A world with walls needs its own test, or the audit tries pieces that run into them.
+
+        Args:
+            view: A view with a `symmetry`.
+            task: The number of the task.
+            paths: (N, L, D) the states that each piece leads through, as the view describes them. All start at the
+                current state, and those that are shorter than L stay where they end.
+        """
+        return np.ones(len(paths), bool)

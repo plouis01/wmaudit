@@ -66,7 +66,9 @@ def main(argv: list[str] | None = None) -> None:
         return
     args.out.parent.mkdir(parents=True, exist_ok=True)
     Path(f"{args.out}.md").write_text(report)
-    data = {"wmaudit": version("wmaudit"), "results": [asdict(result) for result in results]}
+    # Without the counts that a benchmark does not have.
+    counts = [{key: value for key, value in asdict(result).items() if value is not None} for result in results]
+    data = {"wmaudit": version("wmaudit"), "results": counts}
     Path(f"{args.out}.json").write_text(json.dumps(data, indent=1) + "\n")
 
 

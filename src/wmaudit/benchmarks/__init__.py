@@ -18,7 +18,7 @@ GOALS = r"(-(?P<offset>\d+)-(?P<budget>\d+))?"
 CLEAR = r"(-(?P<protocol>moderate|strict|clear-id|clear-standard|clear-hard))?"  # CLEAR-LeWM's protocols.
 NAMES = (
     "tworoom, cube, cube-from-10, pusht, reacher, tworoom-strict, pusht-moderate, reacher-clear-hard and the like, "
-    "grid9, grid9-l0 to grid9-l5, grid9-far, grid9-l0-far, locks or module:function"
+    "grid9, grid9-l0 to grid9-l5, grid9-far, grid9-l0-far, locks, pillars or module:function"
 )
 
 
@@ -30,12 +30,16 @@ def find(name: str) -> dict[str, Callable[[int], Benchmark]]:
     episode), `tworoom-strict`, `pusht-moderate`, `reacher-50-100-clear-hard` and the like (CLEAR-LeWM's protocols:
     `moderate` and `strict` on all four worlds, and `clear-id`, `clear-standard` and `clear-hard` on Cube, Push-T and
     Reacher), `grid9-l0` to `grid9-l5`, `grid9` for all six, `grid9-l0-far` and the like (CleanJepa's distant goals, on
-    L0, L1, L2 and L4), `grid9-far` for those four, `locks`, and `module:function` for your own.
+    L0, L1, L2 and L4), `grid9-far` for those four, `locks`, `pillars`, and `module:function` for your own.
     """
     if name == "locks":
         from wmaudit.benchmarks.locks import Locks
 
         return {name: Locks}
+    if name == "pillars":
+        from wmaudit.benchmarks.pillars import Pillars
+
+        return {name: Pillars}
     if match := re.fullmatch(rf"tworoom{GOALS}(-(?P<protocol>moderate|strict))?", name):
         from wmaudit.benchmarks.tworoom import TwoRoom
 

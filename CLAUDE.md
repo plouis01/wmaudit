@@ -15,8 +15,9 @@ training data contains the answers, and how large a difference between two model
 ## Commands
 
 - Set up: `python3 -m venv .venv && .venv/bin/pip install -e ".[grid9,cube,pusht,reacher,test]"`
-- Test: `.venv/bin/python -m pytest` (2 minutes)
-- Fast tests: `.venv/bin/python -m pytest tests/test_stats.py tests/test_audit.py tests/test_cli.py` (20 seconds)
+- Test: `.venv/bin/python -m pytest` (3 minutes)
+- Fast tests: `.venv/bin/python -m pytest tests/test_stats.py tests/test_audit.py tests/test_moved.py tests/test_cli.py`
+  (45 seconds)
 - Slow tests: `.venv/bin/python -m pytest -m slow` (15 minutes: numbers in README.md that are not in `reports/`. Those
   on Cube, Push-T and Reacher are skipped until `wmaudit cube`, `wmaudit pusht` and `wmaudit reacher` have fetched their
   training data)
@@ -41,27 +42,34 @@ training data contains the answers, and how large a difference between two model
 - `Benchmark.discrete` says that recorded frames repeat exactly, as on a grid (`Grid9`, `Locks`). The audit then also
   runs `PlanningLookup`, "lookup with planning" in reports: identical frames are one state, and it plans on the recorded
   moves.
+- `Benchmark.symmetry` says how recorded pieces may be shifted, turned and mirrored in a view (`Symmetry`), and
+  `Benchmark.fits` which of them the world has room for. The audit then also runs `MovedLookup`, "lookup with moved
+  pieces" in reports, counts the tasks that one moved piece solves (`moved_solutions`), and tests what was declared
+  (`moved_as_declared`). Only `Pillars` has a symmetry so far. Counts that a benchmark does not have are `None` in
+  `Audit`, and are left out of the JSON reports.
 - Everything is batched over tasks (B). Recordings are padded to (episodes, frames, features).
 
 ## Conventions
 
 - Plain numpy, type hints, shapes in docstrings, lines up to 120 characters.
-- Every check needs a test where the right answer is known in advance: plant the flaw in `benchmarks/locks.py`.
+- Every check needs a test where the right answer is known in advance: plant the flaw in `benchmarks/locks.py`, or in
+  `benchmarks/pillars.py` if recorded pieces have to be moved.
 - A benchmark whose training data has a held-out split marks it in `Recording.heldout`. No lookup uses those episodes,
   and the audit counts the tasks cut from them, and those whose episode has copies in training.
 - An adapter needs tests against the original benchmark's own code or recordings, and against numbers that others
   published (see `tests/test_grid9.py` and `tests/test_tworoom.py`).
-- Numbers in README.md come from `reports/*.json`, with seven exceptions. Those on wm-eval's tasks come from
+- Numbers in README.md come from `reports/*.json`, with eight exceptions. Those on wm-eval's tasks come from
   `tests/test_tworoom.py`, those on the kinds of Cube tasks, on Cube's episodes and on the tasks of other papers from
   `tests/test_cube.py`, those on the kinds of Push-T tasks, its demonstrations and LeWM's 50 tasks from
   `tests/test_pusht.py`, those on CLEAR-LeWM's Reacher tasks and on Reacher's training data from
-  `tests/test_reacher.py`, those on how often Grid9's frames and moves repeat from `tests/test_grid9.py`, and those on
+  `tests/test_reacher.py`, those on how often Grid9's frames and moves repeat from `tests/test_grid9.py`, those on
   CLEAR-LeWM's lists of tasks, random runs, held-out split and the wall in its Two-Room tasks from
-  `tests/test_clear_lewm.py`. Those on goals 24 steps ahead are from larger samples, because 1,000 tasks can be 3 points
-  off: `TwoRoom(0, 100_000, 24)`, and `Cube(seed, 50, 24)`, `PushT(seed, 50, 24)` and `Reacher(seed, 50, 24)` for seeds
-  0 to 99, with random actions drawn from `default_rng([seed, 1])` in Reacher. Regenerate the reports and run the slow
-  tests when the lookup or an adapter changes.
-- `tests/test_readme.py` runs both Python examples in README.md, so keep them complete.
+  `tests/test_clear_lewm.py`, and those on the example `Movable` from `tests/test_readme.py`. Those on goals 24 steps
+  ahead are from larger samples, because 1,000 tasks can be 3 points off: `TwoRoom(0, 100_000, 24)`, and
+  `Cube(seed, 50, 24)`, `PushT(seed, 50, 24)` and `Reacher(seed, 50, 24)` for seeds 0 to 99, with random actions drawn
+  from `default_rng([seed, 1])` in Reacher. Regenerate the reports and run the slow tests when the lookup or an adapter
+  changes.
+- `tests/test_readme.py` runs all Python examples in README.md, so keep them complete.
 
 ## Gotchas
 
@@ -75,6 +83,32 @@ training data contains the answers, and how large a difference between two model
 - `PlanningLookup` matches frames by their bytes, so live features must equal recorded ones bit for bit. It draws its
   random actions from `[seed, 1]`, like the random policy, so where no frame repeats (L2's images) both solve the same
   tasks.
+- A lookup that copies badly makes a benchmark look clean. So `MovedLookup` has a control in `tests/test_moved.py`: when
+  a planner names the next place to go to, it has to solve every task. Its settings (`START_COST`, `COMMIT`, `COUNT`,
+  `LOOKS` and so on) were tuned on mazes and on Push-T Pro, which are not in this repository.
+- `LOOKS` bounds the time on long tasks, where a lookup that is stuck in a dead end looks again after every step. On
+  mazes, 16 looks at `COUNT` starts and then an eighth of them solved as many tasks as no limit. After 8 looks, it
+  solved fewer of those with 24 steps.
+- `Pieces.nearest` has to take equals in the random order of the rows. If a view shows only the agent's place, all
+  starts look the same, and `np.argpartition` took them all from one way to turn. And keep matrix products out of it:
+  numpy's OpenBLAS splits even tiny ones among all cores, which took up to 100 times longer while other jobs ran.
+- A moved piece that should end at the goal often misses it: on mazes, 4 in 10 did, because they had slid along a wall
+  where they were recorded. Others should miss it and get there. So `moved_solutions` plays the five pieces that should
+  come closest, to the end of the budget, and counts the tasks that one of them solves. A wrong `symmetry` can thus hide
+  answers, but never invent one.
+- `moved_solutions` is a lower limit. On new mazes of 12 steps it found 356 of the 399 tasks that a search through all
+  routes found, and of 18 steps 29 of 118. When it played only pieces that should end at the goal, it found fewer still,
+  and mazes of 18 steps passed the check. So compare it with a full search where one is possible.
+- `moved_as_declared` plays a random moved piece from each start, not those that the policy picks. In the worlds tried,
+  49 to 100% of them went where a right `symmetry` says, and 12 to 35% if the actions were not turned. The limit for a
+  flag, 40%, is for all pieces, for the mirrored ones and for each way alone, because an overall share can hide a wrong
+  `mirror` or quarter turn. It cannot catch everything: on Cube, 63% go right even if the actions are not turned. And
+  where chance decides much, as on Grid9's L4 (13%), it flags a right one.
+- Nor does it notice a declaration that makes the lookup pick the wrong pieces, if most of them go where they should. A
+  planner finds some of those: on mazes without their `grid`, the lookup followed it on 68 to 82% of tasks instead of
+  all, and in `Pillars` with the place of the pillar as two plain numbers on none. But with cells 1.5 times too large,
+  it followed the planner on 99 to 100% of mazes, and only its own score was lower. Which of two things pieces are seen
+  from, such as the agent or the block on Push-T, made little difference.
 - `benchmarks/cleanjepa_grid9/grid9_env.py` is an unmodified copy. Do not edit or format it.
 - `Grid9PlanningWorld` draws its tasks from `seed` and its dynamics from `seed + 1`, so keep audit seeds far apart.
 - Distant Grid9 goals (`Grid9(far=True)`, CleanJepa's `--far`) are slow to draw. CleanJepa redraws every task until all
@@ -143,13 +177,14 @@ training data contains the answers, and how large a difference between two model
 - `scores/clear-lewm-v1.json` and `tests/clear_lewm.json` are made by `scores/make_clear_lewm.py` and
   `tests/make_clear_lewm.py` from a checkout of CLEAR-LeWM at v1.0.0.
 - Run reports and slow tests one at a time. Their matrix products use every core, so jobs that run side by side slow
-  each other down.
+  each other down. `OPENBLAS_NUM_THREADS=1` keeps each of them to one core.
 
 ## Key Files
 
 - @src/wmaudit/audit.py - rollouts, checks, flag limits
 - @src/wmaudit/report.py - the Markdown report, comparison with published scores
 - @src/wmaudit/policies.py - the lookups and the other reference policies
+- src/wmaudit/moved.py - the lookup with moved pieces, the search for single ones, and the test of a `symmetry`
 - @src/wmaudit/benchmark.py - the interface for new benchmarks
 - @src/wmaudit/benchmarks/tworoom.py - adapter for LeWM's Two-Room, whose tasks are cut from training episodes.
   `tworoom-moderate` and `tworoom-strict` follow CLEAR-LeWM's protocols, with its wall

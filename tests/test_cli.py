@@ -7,6 +7,7 @@ import pytest
 
 from wmaudit import audit
 from wmaudit.benchmarks.locks import Locks
+from wmaudit.benchmarks.pillars import Pillars
 from wmaudit.cli import main
 
 
@@ -61,6 +62,34 @@ def test_models_are_compared_with_policies_that_saw_as_much(tmp_path, capsys):
     assert "| Lookup with planning (state, own episode hidden) | 0.0% |" in report
     header = "| Model | Solved | Against random actions, 0.0% | Against straight to the goal, 50.0% | "
     assert header + "Against lookup (state), 50.0% | Against lookup with planning (state), 50.0% |\n" in report
+
+
+def elsewhere(seed):
+    """Every way around a pillar was recorded, but at another place, and half of them turned."""
+    return Pillars(seed, shifted=0.5, turned=0.5)
+
+
+def test_moved_pieces_are_reported_only_where_pieces_can_be_moved(tmp_path, capsys):
+    scores, out = tmp_path / "scores.json", tmp_path / "report"
+    scores.write_text(json.dumps({"tasks": 100, "solved": {"pillars": {"model": 50}, "locks": {"model": 50}}}))
+    options = ["--runs", "1", "--scores", str(scores), "--out", str(out)]
+    main(["locks", f"{__name__}:elsewhere", *options])
+    printed = "locks: number of tasks\npillars: lookup, recorded solutions, number of tasks\n"
+    assert capsys.readouterr().out == printed
+    report, data = out.with_suffix(".md").read_text(), json.loads(out.with_suffix(".json").read_text())
+    assert " | Best possible | Solution in training data | Solution if pieces may be moved | Flags |\n" in report
+    assert "| 100.0% | 0.0% | n/a | number of tasks |\n" in report
+    assert "| 100.0% | 0.0% | 100.0% | lookup, recorded solutions, number of tasks |\n" in report
+    assert "| Lookup with moved pieces (state) | 100.0% | 96.3 to 100.0 |" in report
+    assert " | Against lookup with moved pieces (state), 100.0% | " in report
+    assert "| Symmetry (state) | ok | Of 100 recorded pieces" in report
+    locks, pillars = data["results"]
+    assert list(pillars)[len(locks) :] == ["recorded_moved", "recorded_moved_elsewhere", "moved_as_declared"]
+    assert pillars["recorded_moved"] == 100
+
+    main(["locks", *options])  # Reports without such a benchmark do not mention any of this.
+    report, data = out.with_suffix(".md").read_text(), json.loads(out.with_suffix(".json").read_text())
+    assert "moved" not in report and data["results"] == [locks]
 
 
 def test_scores_task_by_task(tmp_path, capsys):

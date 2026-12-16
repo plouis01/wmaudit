@@ -45,8 +45,8 @@ training data contains the answers, and how large a difference between two model
 - `Benchmark.symmetry` says how recorded pieces may be shifted, turned and mirrored in a view (`Symmetry`), and
   `Benchmark.fits` which of them the world has room for. The audit then also runs `MovedLookup`, "lookup with moved
   pieces" in reports, counts the tasks that one moved piece solves (`moved_solutions`), and tests what was declared
-  (`moved_as_declared`). Only `Pillars` has a symmetry so far. Counts that a benchmark does not have are `None` in
-  `Audit`, and are left out of the JSON reports.
+  (`moved_as_declared`). Only `Pillars` and Push-T have a symmetry so far. Counts that a benchmark does not have are
+  `None` in `Audit`, and are left out of the JSON reports.
 - Everything is batched over tasks (B). Recordings are padded to (episodes, frames, features).
 
 ## Conventions
@@ -141,6 +141,12 @@ training data contains the answers, and how large a difference between two model
   scripts need ogbench 1.2.2, which needs Python 3.12 or older.
 - Push-T's 18,685 episodes are 185 demonstrations, each replayed 101 times with noise. `Recording.copies` groups them,
   so that hiding the episode a task was cut from hides the other 100 replays too. Without that, all tasks stay leaked.
+- Holding out whole demonstrations does not stop copying on Push-T, because a push does the same wherever the block is:
+  moved and turned with the block, pushes of the other demonstrations solve nearly every task. Its `symmetry` leaves out
+  mirrored pushes and the walls. On 200 tasks 75 steps ahead, 183 were solved without them, and 182 to 184 with them.
+  Mirrored pushes would need another view: in `features`, the block's direction is that of its angle, along the bar, and
+  the T is only the same on both sides of its stem. Declared without that, 56 of 90 mirrored pushes went right, so the
+  audit does not flag the mistake.
 - pymunk 7.4 changed Push-T's physics slightly. Versions 6.11 to 7.3 replay the published data alike, so make
   `reports/pusht` with 7.3.1. From 7.4 on, the slow tests allow a few other outcomes.
 - When stable-worldmodel sets Push-T to a state, it runs the physics for 10 ms: the agent moves on at its recorded
@@ -180,7 +186,8 @@ training data contains the answers, and how large a difference between two model
 - `scores/clear-lewm-v1.json` and `tests/clear_lewm.json` are made by `scores/make_clear_lewm.py` and
   `tests/make_clear_lewm.py` from a checkout of CLEAR-LeWM at v1.0.0.
 - Run reports and slow tests one at a time. Their matrix products use every core, so jobs that run side by side slow
-  each other down. `OPENBLAS_NUM_THREADS=1` keeps each of them to one core.
+  each other down. `OPENBLAS_NUM_THREADS=1` keeps each of them to one core. On Push-T, 2 threads are as fast as 8, but
+  each job takes 3 GB of memory: three of them on 16 GB swapped, and ran at a fifth of their speed.
 
 ## Key Files
 

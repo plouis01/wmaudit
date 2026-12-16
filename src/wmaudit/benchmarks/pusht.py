@@ -8,6 +8,9 @@ The tasks follow LeWM's `eval.py`, the world stable-worldmodel's `PushT`, rebuil
 pymunk. The training data are replays of 185 demonstrations, each 101 times with different noise. Played from the
 start of an episode, the recorded actions give back the recorded states, in 99% of episodes to within 0.001 pixels.
 
+A push does the same wherever the block is and however it is turned. So `symmetry` lets the audit move recorded pushes
+to where the block is. That is why hiding a task's demonstration, with all its replays, does not hide its answer.
+
 CLEAR-LeWM's protocols draw other tasks: none that start solved, and each from another episode. Its strict protocol
 counts the block alone, which has to stay within 10 pixels and 10 degrees of its goal for three steps in a row.
 """
@@ -23,7 +26,7 @@ from pathlib import Path
 import numpy as np
 import pymunk
 
-from wmaudit.benchmark import Benchmark, Recording, View
+from wmaudit.benchmark import Benchmark, Recording, Symmetry, View
 from wmaudit.benchmarks import clear_lewm
 from wmaudit.benchmarks.lewm import draw
 
@@ -58,7 +61,8 @@ class PushT(Benchmark):
 
     Views:
         state: The positions of the agent and the block, and the block's angle. The goal is the same, or under the
-            strict test the block's position and angle in a frame and in the two before.
+            strict test the block's position and angle in a frame and in the two before. Recorded pieces may be shifted
+            to where the block is, and turned with it.
 
     Args:
         seed: Draws the tasks.
@@ -78,6 +82,9 @@ class PushT(Benchmark):
         self.name = "pusht" if (offset, budget) == (25, 50) else f"pusht-{offset}-{budget}"
         self.test = STRICT if protocol == "strict" else LEWM
         self.budget, self.recording = budget, training_data(self.test)
+        # Two things are left out, because they made no difference to the scores: the walls, which the block seldom gets
+        # near, and mirrored pushes, which would work as well.
+        self.symmetry = {"state": Symmetry("xyXYUV", "xyxyuv" if self.test == LEWM else "xyuv" * self.test.hold, "uv")}
         _, states, lengths = episodes()
         if protocol is None:
             self.source, self.frame = draw(lengths, seed, tasks or 50, offset)

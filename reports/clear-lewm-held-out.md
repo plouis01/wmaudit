@@ -2,14 +2,14 @@
 
 Share of tasks solved by policies that learn nothing:
 
-| Benchmark | Do nothing | Random actions | Straight to the goal | Lookup (state) | Lookup (state, own episode and copies hidden) | Lookup (pose) | Best possible | Solution in training data | Flags |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
-| pusht-clear-standard | 0.0% | 4.3% | 36.0% | 90.7% | 61.3% | n/a | 100.0% | 80.0% | lookup, recorded solutions, held-out split, number of tasks |
-| pusht-clear-hard | 0.0% | 3.3% | 36.3% | 91.0% | 64.0% | n/a | 100.0% | 81.3% | lookup, recorded solutions, held-out split, number of tasks |
-| reacher-clear-standard | 0.3% | 16.3% | 100.0% | 100.0% | n/a | 96.7% | 100.0% | 1.7% | floor, straight line, lookup, number of tasks |
-| reacher-clear-hard | 0.0% | 7.0% | 99.7% | 100.0% | n/a | 98.3% | 100.0% | 1.0% | straight line, lookup, number of tasks |
-| cube-clear-standard | 7.3% | 3.0% | 58.7% | 69.0% | n/a | n/a | n/a | 4.7% | straight line, lookup, number of tasks |
-| cube-clear-hard | 3.3% | 3.0% | 57.3% | 67.3% | n/a | n/a | n/a | 4.0% | straight line, lookup, number of tasks |
+| Benchmark | Do nothing | Random actions | Straight to the goal | Lookup (state) | Lookup (state, own episode and copies hidden) | Lookup with moved pieces (state) | Lookup with moved pieces (state, own episode and copies hidden) | Lookup (pose) | Best possible | Solution in training data | Solution if pieces may be moved | Flags |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| pusht-clear-standard | 0.0% | 4.3% | 36.0% | 90.7% | 61.3% | 100.0% | 99.3% | n/a | 100.0% | 80.0% | 97.7% | lookup, recorded solutions, held-out split, number of tasks |
+| pusht-clear-hard | 0.0% | 3.3% | 36.3% | 91.0% | 64.0% | 99.7% | 99.7% | n/a | 100.0% | 81.3% | 97.3% | lookup, recorded solutions, held-out split, number of tasks |
+| reacher-clear-standard | 0.3% | 16.3% | 100.0% | 100.0% | n/a | n/a | n/a | 96.7% | 100.0% | 1.7% | n/a | floor, straight line, lookup, number of tasks |
+| reacher-clear-hard | 0.0% | 7.0% | 99.7% | 100.0% | n/a | n/a | n/a | 98.3% | 100.0% | 1.0% | n/a | straight line, lookup, number of tasks |
+| cube-clear-standard | 7.3% | 3.0% | 58.7% | 69.0% | n/a | n/a | n/a | n/a | n/a | 4.7% | n/a | straight line, lookup, number of tasks |
+| cube-clear-hard | 3.3% | 3.0% | 57.3% | 67.3% | n/a | n/a | n/a | n/a | n/a | 4.0% | n/a | straight line, lookup, number of tasks |
 
 ## pusht-clear-standard
 
@@ -22,6 +22,8 @@ Share of tasks solved by policies that learn nothing:
 | Straight to the goal | 36.0% | 30.8 to 41.6 |
 | Lookup (state) | 90.7% | 86.8 to 93.5 |
 | Lookup (state, own episode and copies hidden) | 61.3% | 55.7 to 66.7 |
+| Lookup with moved pieces (state) | 100.0% | 98.7 to 100.0 |
+| Lookup with moved pieces (state, own episode and copies hidden) | 99.3% | 97.6 to 99.8 |
 | Best possible | 100.0% | 98.7 to 100.0 |
 
 | Check | Verdict | Finding |
@@ -29,10 +31,11 @@ Share of tasks solved by policies that learn nothing:
 | Solved at the start | ok | 0.0% of tasks start at their goal. |
 | Floor | ok | Doing nothing or acting at random solves 4.3%. Read scores from there, not 0. |
 | Straight line | ok | Heading straight for the goal solves 36.0%. At most the other 64.0% take planning. |
-| Lookup | **flag** | Copying recorded actions solves 90.7% (state). Memory alone can explain a score up to that. |
-| Recorded solutions | **flag** | The training data contains a solution to 80.0% of tasks. |
+| Lookup | **flag** | Copying recorded actions solves 90.7% (state). Moving recorded pieces to where they are needed solves 100.0% (state). Memory alone can explain a score up to that. |
+| Recorded solutions | **flag** | The training data contains a solution to 80.0% of tasks, and to at least 97.7% if a piece of it may be moved. |
+| Symmetry (state) | ok | Of 300 recorded pieces that were moved to a start and tried, 99.3% went where they should. |
 | Tasks cut from training | ok | 0.0% of tasks were cut from training episodes. |
-| Held-out split | **flag** | 100.0% of tasks were cut from the 3,737 held-out episodes, but 100.0% have copies of their episode in training. Without their own episode and its copies, 17.0% still have a recorded solution. |
+| Held-out split | **flag** | 100.0% of tasks were cut from the 3,737 held-out episodes, but 100.0% have copies of their episode in training. Without their own episode and its copies, 17.0% still have a recorded solution, and at least 94.3% if a piece may be moved. |
 | Ceiling | ok | The best known policy solves 100.0%. |
 | Number of tasks | **flag** | With 100 tasks, two models must differ by about 20 points to be told apart reliably (80% power). Seeing a 10-point difference takes 392 tasks. |
 
@@ -47,6 +50,8 @@ Share of tasks solved by policies that learn nothing:
 | Straight to the goal | 36.3% | 31.1 to 41.9 |
 | Lookup (state) | 91.0% | 87.2 to 93.7 |
 | Lookup (state, own episode and copies hidden) | 64.0% | 58.4 to 69.2 |
+| Lookup with moved pieces (state) | 99.7% | 98.1 to 99.9 |
+| Lookup with moved pieces (state, own episode and copies hidden) | 99.7% | 98.1 to 99.9 |
 | Best possible | 100.0% | 98.7 to 100.0 |
 
 | Check | Verdict | Finding |
@@ -54,10 +59,11 @@ Share of tasks solved by policies that learn nothing:
 | Solved at the start | ok | 0.0% of tasks start at their goal. |
 | Floor | ok | Doing nothing or acting at random solves 3.3%. Read scores from there, not 0. |
 | Straight line | ok | Heading straight for the goal solves 36.3%. At most the other 63.7% take planning. |
-| Lookup | **flag** | Copying recorded actions solves 91.0% (state). Memory alone can explain a score up to that. |
-| Recorded solutions | **flag** | The training data contains a solution to 81.3% of tasks. |
+| Lookup | **flag** | Copying recorded actions solves 91.0% (state). Moving recorded pieces to where they are needed solves 99.7% (state). Memory alone can explain a score up to that. |
+| Recorded solutions | **flag** | The training data contains a solution to 81.3% of tasks, and to at least 97.3% if a piece of it may be moved. |
+| Symmetry (state) | ok | Of 300 recorded pieces that were moved to a start and tried, 99.7% went where they should. |
 | Tasks cut from training | ok | 0.0% of tasks were cut from training episodes. |
-| Held-out split | **flag** | 100.0% of tasks were cut from the 3,737 held-out episodes, but 100.0% have copies of their episode in training. Without their own episode and its copies, 16.7% still have a recorded solution. |
+| Held-out split | **flag** | 100.0% of tasks were cut from the 3,737 held-out episodes, but 100.0% have copies of their episode in training. Without their own episode and its copies, 16.7% still have a recorded solution, and at least 94.0% if a piece may be moved. |
 | Ceiling | ok | The best known policy solves 100.0%. |
 | Number of tasks | **flag** | With 100 tasks, two models must differ by about 20 points to be told apart reliably (80% power). Seeing a 10-point difference takes 392 tasks. |
 

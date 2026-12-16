@@ -21,7 +21,7 @@ from the training data solves all of them.
 
 Give it published scores as well, and it tests every model against these policies.
 
-This is version 0.3. It comes with five real benchmarks: Two-Room, Cube, Push-T, Reacher and Grid9, and with the
+This is version 0.4. It comes with five real benchmarks: Two-Room, Cube, Push-T, Reacher and Grid9, and with the
 stricter protocols that [CLEAR-LeWM](#clear-lewms-protocols) proposes for the first four. You can [run it](#use-it) on
 those, or [on your own](#audit-your-own-benchmark).
 
@@ -167,7 +167,9 @@ budget is 50 steps.
 | Straight to the goal, as if there were no block | 38% |
 | Lookup, true positions | 99.7% |
 | Lookup, true positions, without the 101 replays of the task's demonstration | 63% |
+| The same, if recorded pushes may be moved to where the block is | 99.4% |
 | Lookup, true positions, with 10 of the 185 demonstrations | 32% |
+| The same, if recorded pushes may be moved | 91% |
 | GCIQL (published) | 20% |
 | GCIVL (published) | 33% |
 | DINO-WM and GCBC (published) | 75% |
@@ -182,33 +184,37 @@ actions, 2%.
 - **Every task is a piece of a demonstration that the models trained on 101 times.** The training data are 185
   demonstrations, each replayed 101 times with different noise, as PushT-Pro found. The lookup copies them and solves
   99.7%. LeWM's 96% is clearly below that.
-- **Even without its demonstration, memory solves 63%.** The other 184 demonstrations contain a whole solution for only
-  14% of tasks, but the lookup looks again after every step and strings pieces together. On LeWM's own 50 tasks, it
-  solves 35 that way. LeWM's released model solves 45 ([on a Mac](https://github.com/lucas-maes/le-wm/issues/80)) to 49
-  ([on a GPU](https://github.com/lucas-maes/le-wm/issues/62)) of them, which is clearly more (p = 0.02 for 45). So LeWM
-  does more than this lookup can with the other demonstrations. Whether it does more than copy its own, this benchmark
-  cannot tell.
+- **Hiding its demonstration does not hide the answer.** Copied as they are, the other 184 demonstrations solve 63% of
+  tasks: they contain a whole solution for only 14%, but the lookup looks again after every step and strings pieces
+  together. But a push does the same wherever the block is and however it is turned. Moved and turned with the block,
+  the same recordings solve 99.4%, and for at least 97% of tasks a single recorded piece is enough.
+- **LeWM does better than copying the other demonstrations as they are, but not better than moving them.** On LeWM's own
+  50 tasks, the first solves 35 and the second 49. LeWM's released model solves 45 ([on a
+  Mac](https://github.com/lucas-maes/le-wm/issues/80)) to 49 ([on a
+  GPU](https://github.com/lucas-maes/le-wm/issues/62)) of them, clearly more than 35 (p = 0.02 for 45).
 - **A third of the tasks take no pushing.** In 340 of the 1,000, the block already starts where it has to be, and only
   the agent has to move. Heading straight for where the agent has to be solves 195 of those, and 180 of the other 660
   by pushing the block along on the way. The median task moves the block 25 pixels, on a table of 512, and turns it 11
   degrees.
 - **Goals farther ahead make the other demonstrations less useful, but not the task's own.** With goals 50 steps ahead
-  and a budget of 100, the straight line solves 8%, and the lookup without the task's demonstration 41%. With goals 75
-  steps ahead and a budget of 150, it is 4% and 30%. With its demonstration, the lookup still solves 99% and 96%. The
-  recorded actions themselves miss 3% of the most distant goals: when stable-worldmodel sets up a task, it runs the
-  physics for 10 ms, so the agent starts a little off its recorded position.
+  and a budget of 100, the straight line solves 8%, and the lookup without the task's demonstration 41%, or 95% with
+  moved pushes. With goals 75 steps ahead and a budget of 150, it is 4%, 30% and 89%. With its demonstration, the lookup
+  still solves 99% and 96%. The recorded actions themselves miss 3% of the most distant goals: when stable-worldmodel
+  sets up a task, it runs the physics for 10 ms, so the agent starts a little off its recorded position.
 
 This does not show that the models memorise. But every task is a piece of a demonstration that they trained on 101
-times, so a score on Push-T cannot tell planning from remembering the demonstration.
+times, so a score on Push-T cannot tell planning from remembering the demonstration. Nor could it if the demonstration
+was held out, because the others are enough for a policy that moves them.
 [PushT-Pro](https://haddyalchaer.com/pusht-pro) proposes harder tasks for that. The full report is in
 [reports/pusht.md](https://github.com/plouis01/wmaudit/blob/main/reports/pusht.md).
 
 Since version 0.8.0, CleanJepa can score models on demonstrations that they never trained on. Its `train_wm.py` [holds
 out whole demonstrations](https://github.com/HappyFox001/CleanJepa/pull/167) with `--val-group-key state` (a tenth of
-them, by default), and its `eval_plan.py` then draws the tasks only from those, with `--held-out`. Such a score is to be
-compared with the lookup that does not see the task's demonstration either (63%, with the other 184 demonstrations), not
-with the full lookup (99.7%). CleanJepa's `eval_plan.py` [runs such a lookup
-itself](https://github.com/HappyFox001/CleanJepa/pull/205) with `--held-out --lookup`: one that compares images and
+them, by default), and its `eval_plan.py` then draws the tasks only from those, with `--held-out`. Such a score rules
+out that a model remembers the task's own demonstration, but not that it copies pushes from others. So compare it with
+the lookups that do not see the task's demonstration either: 63% for copying the other 184 as they are, and 99.4% once
+their pushes may be moved. CleanJepa's `eval_plan.py` [runs a lookup of the first
+kind](https://github.com/HappyFox001/CleanJepa/pull/205) itself with `--held-out --lookup`: one that compares images and
 copies only the demonstrations that the model trained on.
 
 ## Reacher
@@ -305,9 +311,10 @@ tests want an action to end at the goal. All the best published scores are SADL+
   line. The lookup needs no more than images here: comparing those, it solves 99.7% and 99% without the task's own
   episode.
 - **Push-T's tasks take more than heading for the goal, but the replays give them away.** Heading straight for the goal
-  solves 34% and 15%, and 13 of the 15 models are clearly better than that, under both protocols. Without the replays
-  of the task's demonstration, the lookup solves 63% and 49%, less than the best models. But the models trained on
-  those replays.
+  solves 34% and 15%, and 13 of the 15 models are clearly better than that, under both protocols. Without the replays of
+  the task's demonstration, the lookup solves 63% and 49%, less than the best models. But the models trained on those
+  replays. And once the pushes of the other demonstrations may be moved to where the block is, the lookup solves 99.3%
+  and 100% without them, clearly more than each of the 15 models (p < 0.001).
 - **Reacher still takes no planning.** Heading for the goal and braking near it solves 99% and 100%, and no model is
   clearly better. Seeing only the joint angles, as images show them, the lookup still solves 96% and 92% without the
   task's own episode.
@@ -317,10 +324,10 @@ tests want an action to end at the goal. All the best published scores are SADL+
 - **Holding out episodes hides Cube's and Reacher's tasks, but not Push-T's.** CLEAR-LeWM's older protocols
   `clear-standard` and `clear-hard` cut every task from the fifth of the episodes that they hold out of training. They
   hold out episodes one by one, so every Push-T task keeps 67 to 92 of the other 100 replays of its demonstration in
-  training, and the lookup still solves 91% of both. In Reacher, these protocols keep LeWM's test: the lookup still
-  solves all of their tasks, and heading for the goal at full torque 100% and 99.7%. In Cube, where they want the cube
-  within 4 cm and 15 degrees of the goal for five steps in a row, the lookup solves 69% and 67%, and heading straight
-  for it 59% and 57%. No model has published scores on these protocols.
+  training, and the lookup still solves 91% of both, or 100% and 99.7% with moved pushes. In Reacher, these protocols
+  keep LeWM's test: the lookup still solves all of their tasks, and heading for the goal at full torque 100% and 99.7%.
+  In Cube, where they want the cube within 4 cm and 15 degrees of the goal for five steps in a row, the lookup solves
+  69% and 67%, and heading straight for it 59% and 57%. No model has published scores on these protocols.
 
 The full reports are in [reports/clear-lewm.md](https://github.com/plouis01/wmaudit/blob/main/reports/clear-lewm.md) and
 [reports/clear-lewm-held-out.md](https://github.com/plouis01/wmaudit/blob/main/reports/clear-lewm-held-out.md).
@@ -468,7 +475,7 @@ wmaudit grid9-l0
 `grid9-far` runs all four.
 
 These commands wrote the nine full reports. Most of them read the `scores` folder, so run them in a clone of this
-repository. On an Apple M2, they take about 60, 80, 150, 120, 16, 55, 30, 13 and 11 minutes:
+repository. On an Apple M2, they take about 60, 80, 190, 120, 16, 35, 17, 13 and 11 minutes:
 
 ```bash
 wmaudit tworoom tworoom-50-100 tworoom-75-150 --sizes 10 30 100 300 1000 --scores scores/tworoom-lewm-paper.json --out reports/tworoom
@@ -563,7 +570,9 @@ wall that it did not have. So this search plays up to five pieces for each task,
 goal, and counts the tasks that one of them solves. That is a lower limit. In a world with many walls, it can miss most
 of the tasks that some piece solves.
 
-None of the five benchmarks above says yet how it may be moved, so their reports show none of this.
+Of the five benchmarks above, only Push-T says so far how it may be moved, in
+[pusht.py](https://github.com/plouis01/wmaudit/blob/main/src/wmaudit/benchmarks/pusht.py): shifted and turned with the
+block.
 
 ## Audit your own benchmark
 
@@ -725,10 +734,10 @@ MyModel())`.
 
 - The lookup is one simple kind of memory. A high score proves that memory is enough; a low score does not prove that it
   is not. Grid9's distant goals show how far off it can be: on L1, copying solves 10% from images, and planning on the
-  same recorded moves 97.5%. The lookup with planning needs frames that repeat exactly, so only Grid9 has it. The
-  lookup with moved pieces needs a benchmark that says how its world may be moved, which none of the five does yet. The
-  `pixels` version compares small thumbnails (in Grid9, the mean colour of each cell; in Two-Room, the mean
-  brightness of each patch of 14x14 pixels), so noise in the image defeats it.
+  same recorded moves 97.5%. The lookup with planning needs frames that repeat exactly, so only Grid9 has it. The lookup
+  with moved pieces needs a benchmark that says how its world may be moved, which only Push-T does so far. The `pixels`
+  version compares small thumbnails (in Grid9, the mean colour of each cell; in Two-Room, the mean brightness of each
+  patch of 14x14 pixels), so noise in the image defeats it.
 - Cube, Push-T and Reacher have no images here: the recorded ones take another 19 GB, 14 GB and 17 GB, and `wmaudit` has
   only the parts of the worlds that matter for their physics. So there is no image lookup, and the reference policies
   know more than the published models. In Reacher, the lookup on angles only comes closest: a frame does not show how

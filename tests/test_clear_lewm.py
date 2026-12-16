@@ -9,7 +9,7 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from wmaudit import Rest, Straight, rollout
+from wmaudit import Rest, Straight, rollout, stats
 from wmaudit.benchmarks import clear_lewm, find
 from wmaudit.benchmarks.tworoom import legal
 from wmaudit.policies import exposed
@@ -98,6 +98,18 @@ def test_published_runs():
     }
     older = json.loads((HERE.parent / "scores" / "reacher-strict-clear-lewm.json").read_text())
     assert scores.solved["reacher-strict"]["LeWM"] == older["solved"]["reacher-strict"]["LeWM"] == 261
+
+
+def test_moved_pushes_solve_clearly_more_than_every_published_model():
+    """Those of the other demonstrations, without the replays of the task's own. Task by task, from the report."""
+    report = json.loads((HERE.parent / "reports" / "clear-lewm.json").read_text())
+    audits, differ = {audit["name"]: audit for audit in report["results"]}, []
+    for name in ("pusht-moderate", "pusht-strict"):
+        moved = audits[name]["outcomes"]["lookup with moved pieces (state, own episode and copies hidden)"]
+        for outcomes in PUBLISHED["outcomes"][name].values():
+            assert outcomes.count("1") < moved.count("1")
+            differ.append(stats.mcnemar([c == "1" for c in outcomes], [c == "1" for c in moved]))
+    assert len(differ) == 30 and max(stats.holm(differ)) < 0.001
 
 
 @pytest.mark.parametrize("name, seed", cases("tasks"))

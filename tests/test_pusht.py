@@ -13,7 +13,19 @@ pymunk = pytest.importorskip("pymunk")
 
 from make_pusht import SIX_EPISODES, play  # noqa: E402
 
-from wmaudit import Best, Lookup, Random, Rest, Straight, audit, recorded_solutions, rollout, stats  # noqa: E402
+from wmaudit import (  # noqa: E402
+    Best,
+    Lookup,
+    MovedLookup,
+    Random,
+    Rest,
+    Straight,
+    audit,
+    moved_solutions,
+    recorded_solutions,
+    rollout,
+    stats,
+)
 from wmaudit.benchmarks import find, pusht  # noqa: E402
 from wmaudit.benchmarks.lewm import draw  # noqa: E402
 from wmaudit.benchmarks.pusht import STRICT, PushT, Table, features, reached  # noqa: E402
@@ -173,6 +185,26 @@ def test_other_replays_of_its_demonstration_hold_the_solution_of_every_task(six)
     assert recorded_solutions(bench, skip_source=True).sum() == 50
 
 
+def turned(states: np.ndarray, angle: float) -> np.ndarray:
+    """(B, 7) states, once everything on the table is turned about its middle."""
+    sin, cos = np.sin(angle), np.cos(angle)
+    turn, after = np.array([[cos, sin], [-sin, cos]]), states.copy()
+    after[:, :2], after[:, 2:4] = (256 + (states[:, xy] - 256) @ turn for xy in (slice(0, 2), slice(2, 4)))
+    after[:, 4], after[:, 5:] = (states[:, 4] + angle) % (2 * np.pi), states[:, 5:] @ turn
+    return after
+
+
+@pytest.mark.parametrize("protocol", [None, "strict"])
+def test_recorded_pushes_solve_tasks_on_a_turned_table(six, protocol):
+    """Nothing was recorded where these tasks are. But every push was, at another place and in another direction."""
+    bench = PushT(0, tasks=6, protocol=protocol)
+    start, target = bench.start, bench.target
+    for angle in (1, 2.5, 4):
+        bench.start, bench.target = turned(start, angle), turned(target, angle)
+        assert not recorded_solutions(bench).any() and rollout(bench, Lookup()).sum() <= 2
+        assert moved_solutions(bench).all() and rollout(bench, MovedLookup()).all()
+
+
 def test_audit(six):
     result = audit(partial(PushT, tasks=10), seeds=[0])
     assert result.name == "pusht" and result.cut_from_training == result.recorded == 10
@@ -184,6 +216,8 @@ def test_audit(six):
         "straight to the goal",
         "lookup (state)",
         "lookup (state, own episode and copies hidden)",
+        "lookup with moved pieces (state)",
+        "lookup with moved pieces (state, own episode and copies hidden)",
         "best possible",
     ]
 
@@ -262,15 +296,15 @@ def test_recorded_actions_give_back_almost_every_episode(everything):
 
 
 @pytest.mark.slow
-def test_lewm_does_better_than_other_demonstrations(everything):
+def test_lewm_does_better_than_other_demonstrations_but_not_once_they_are_moved(everything):
     """On LeWM's 50 tasks, its released model solves 45 (https://github.com/lucas-maes/le-wm/issues/80) or 49 (in
     issue 62). PushT-Pro's lookup plays whole recorded segments, and solves 25 without the 101 replays of the task's
     demonstration."""
     bench = PushT(42)
     policies = [Rest(), Random(np.random.default_rng([42, 1])), Straight(), Lookup(seed=42)]
-    policies += [Lookup(skip_source=True, seed=42), Best()]
+    policies += [Lookup(skip_source=True, seed=42), MovedLookup(skip_source=True, seed=42), Best()]
     solved = [rollout(bench, policy).sum() for policy in policies]
-    np.testing.assert_allclose(solved, (0, 0, 15, 50, 35, 50), rtol=0, atol=0 if ORIGINAL_PHYSICS else 2)
+    np.testing.assert_allclose(solved, (0, 0, 15, 50, 35, 49, 50), rtol=0, atol=0 if ORIGINAL_PHYSICS else 2)
     assert stats.fisher(45, 50, solved[4], 50) < 0.05
 
 

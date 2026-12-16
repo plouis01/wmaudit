@@ -23,6 +23,9 @@ training data contains the answers, and how large a difference between two model
   training data)
 - Lint and format: `ruff check src tests && ruff format src tests`
 - Audit: `.venv/bin/wmaudit tworoom --runs 2` (the commands that write `reports/` are in README.md)
+- Pictures in README.md: `.venv/bin/python assets/make_figures.py` draws the charts from `reports` and `scores`, so run
+  it again when those change. `assets/make_moved_push.py` draws the moving picture, from Push-T's training data. Both
+  take the extra `figures`, and Arial, as on a Mac.
 - CI: `.github/workflows/ci.yml` runs lint and the default tests, on the oldest Python, numpy, MuJoCo, pymunk and
   CleanJepa allowed and the newest.
 - Release: set the new version in `pyproject.toml`, in `CITATION.cff`, with its `date-released`, and at the top of
@@ -70,6 +73,9 @@ training data contains the answers, and how large a difference between two model
   from `default_rng([seed, 1])` in Reacher. Regenerate the reports and run the slow tests when the lookup or an adapter
   changes.
 - `tests/test_readme.py` runs all Python examples in README.md, so keep them complete.
+- PyPI shows README.md too, so its links and pictures need full addresses. Each picture has a light and a dark version,
+  and its `alt` text gives the numbers, which have to be changed by hand. Details that few readers need are folded away
+  in `<details>`.
 
 ## Gotchas
 

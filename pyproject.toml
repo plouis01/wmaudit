@@ -33,6 +33,7 @@ cube = ["mujoco>=3.5", "pylance>=15", "numpy>=2; python_version >= '3.11'"]
 pusht = ["pymunk>=7", "pylance>=15", "numpy>=2; python_version >= '3.11'"]
 reacher = ["mujoco>=3.5", "pylance>=15", "numpy>=2; python_version >= '3.11'"]
 test = ["pytest>=7", "scipy"]
+figures = ["matplotlib", "pillow"]  # For the pictures in README.md, see assets.
 
 [project.scripts]
 wmaudit = "wmaudit.cli:main"

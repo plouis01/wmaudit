@@ -127,6 +127,9 @@ training data contains the answers, and how large a difference between two model
   the goal's room, so `success` checks only the distance and the room.
 - Some Two-Room episodes start up to 7 pixels outside the border, which is at 21 and 203. So `clear` checks the border
   as well. Without that, CLEAR-LeWM's lists came out right by luck, but from 5 starts too many.
+- `tests/intact.json` is made by `tests/make_intact.py`, which runs three of SADL's INTACT models on wm-eval's 600
+  Two-Room tasks, and as a control on those of CLEAR-LeWM, where their runs are published. With SADL's search, the
+  outcomes depend on the random plans that it draws: between two runs of a model, 10 to 14 of the 600 differed.
 - Two-Room, Cube and Push-T count success only after a step (`start_counts = False`), like stable-worldmodel.
 - stable-worldmodel put goals `offset - 1` steps ahead before version 0.1.0 (so probably in LeWM's paper), and `offset`
   since then.

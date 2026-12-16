@@ -2,7 +2,9 @@
 tests/test_clear_lewm.py has CLEAR-LeWM's tasks and random runs."""
 
 import hashlib
+import json
 from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 import numpy as np
@@ -63,6 +65,25 @@ def wm_eval(protocol):
     bench.target = np.stack([table["goal_x"], table["goal_y"]], 1).astype(np.float32)
     bench.source = np.full(len(table), -1)
     return bench, table
+
+
+@cache
+def copied(protocol, view):
+    """(200,) bool, the tasks of wm-eval that the lookup solves in a view."""
+    return rollout(wm_eval(protocol)[0], Lookup(view))
+
+
+INTACT = [
+    f"SADL+INTACT joint, training seed {seed}, {planner}"
+    for planner in ("Direct", "Guarded A")  # Without and with a search.
+    for seed in (3072, 3073, 3074)
+]
+
+
+def intact(*tasks, path="tests/intact.json"):
+    """(6, N) bool, which tasks of one or more sets SADL's INTACT models solve, as make_intact.py ran them."""
+    outcomes = json.loads((Path(__file__).parents[1] / path).read_text())["outcomes"]
+    return np.array([[one == "1" for name in tasks for one in outcomes[name][model]] for model in INTACT])
 
 
 def test_the_rules_give_back_the_published_data():
@@ -167,9 +188,52 @@ def test_lewm_does_worse_than_walking_straight(protocol, random, lewm, straight)
     "protocol, images, positions", [("repo-k25", 200, 200), ("k50-b100", 199, 200), ("native-b100", 162, 197)]
 )
 def test_lookups_on_the_same_tasks_as_lewm(protocol, images, positions):
-    bench, _ = wm_eval(protocol)
-    assert rollout(bench, Lookup("pixels")).sum() == images
-    assert rollout(bench, Lookup("state")).sum() == positions
+    assert copied(protocol, "pixels").sum() == images
+    assert copied(protocol, "state").sum() == positions
+
+
+@pytest.mark.parametrize(
+    "protocol, without_search, with_search",
+    [
+        ("repo-k25", [200, 197, 199], [199, 199, 199]),
+        ("k50-b100", [194, 186, 191], [200, 194, 198]),
+        ("native-b100", [145, 144, 143], [165, 152, 161]),
+    ],
+)
+def test_intact_on_the_same_tasks_as_lewm(protocol, without_search, with_search):
+    assert intact(protocol).sum(1).tolist() == without_search + with_search
+
+
+def test_intact_runs_here_as_published():
+    """The control: how many of the models' 300 runs on CLEAR-LeWM's tasks end unlike those that it published. Without a
+    search, that is 1 of 1,800 in all. With one, it is 17, because the search draws other plans here."""
+    unlike = {"tworoom-moderate": [0, 0, 0, 2, 0, 2], "tworoom-strict": [0, 1, 0, 6, 5, 2]}
+    for tasks, expected in unlike.items():
+        assert (intact(tasks) != intact(tasks, path="scores/clear-lewm-v1.json")).sum(1).tolist() == expected
+
+
+def test_intact_does_better_than_walking_straight():
+    models = intact(*WM_EVAL)
+    straight = np.concatenate([rollout(wm_eval(protocol)[0], Straight()) for protocol in WM_EVAL])
+    assert models.sum(1).min() > straight.sum()
+    assert max(stats.holm([stats.mcnemar(model, straight) for model in models])) < 0.001
+
+
+def test_a_search_helps_intact():
+    without, searching = np.split(intact(*WM_EVAL), 2)
+    assert (searching.sum(1) > without.sum(1)).all()
+    assert max(stats.holm([stats.mcnemar(a, b) for a, b in zip(without, searching)])) < 0.05
+
+
+@pytest.mark.slow
+def test_intact_does_no_better_than_copying():
+    """Than the lookup that sees images. Without a search, it does clearly worse. With one, there is no clear
+    difference."""
+    models = intact(*WM_EVAL)
+    lookup = np.concatenate([copied(protocol, "pixels") for protocol in WM_EVAL])
+    p = stats.holm([stats.mcnemar(model, lookup) for model in models])
+    assert models.sum(1)[:3].max() < lookup.sum() and max(p[:3]) < 0.05
+    assert min(p[3:]) > 0.05
 
 
 @pytest.mark.parametrize("protocol", WM_EVAL)

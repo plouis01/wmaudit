@@ -54,19 +54,29 @@ The reference policies ran on 1,000 tasks drawn the way LeWM draws them, the mod
   reported](https://github.com/lucas-maes/le-wm/issues/101).
 
 50 tasks are too few to compare LeWM with walking straight. But [wm-eval](https://github.com/omelas-tech/wm-eval) ran
-LeWM's released model on three sets of 200 new tasks, and published how each of them went. This is how many LeWM and
-random actions solved there, and how many the other policies solve on the same tasks:
+LeWM's released model on three sets of 200 new tasks, and published how each of them went. Their goals are 25 steps
+ahead, as in LeWM's evaluation, 50 steps ahead, or anywhere in the two rooms, the last two with a budget of 100 steps.
+This is how many LeWM and random actions solved there, and how many the other policies solve on the same tasks:
 
-| Goals | Random actions | LeWM | Straight to the goal | Lookup, images | Lookup, true positions |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| 25 steps ahead, as in LeWM's evaluation | 47 | 165 | 190 | 200 | 200 |
-| 50 steps ahead, with a budget of 100 | 25 | 122 | 151 | 199 | 200 |
-| Anywhere in the two rooms, with a budget of 100 | 16 | 68 | 127 | 162 | 197 |
+| Policy | 25 steps ahead | 50 steps ahead | Anywhere |
+| --- | ---: | ---: | ---: |
+| Random actions | 47 | 25 | 16 |
+| LeWM | 165 | 122 | 68 |
+| Straight to the goal | 190 | 151 | 127 |
+| SADL+INTACT, three models | 197 to 200 | 186 to 194 | 143 to 145 |
+| SADL+INTACT, the same models with a search | 199 | 194 to 200 | 152 to 165 |
+| Lookup, images | 200 | 199 | 162 |
+| Lookup, true positions | 200 | 200 | 197 |
 
 - **LeWM does worse than walking straight,** in all three sets (p < 0.01). Images are enough for that, too: with
   positions read off the images, as the centre of the red dot, walking straight solves exactly the same tasks.
 - **But LeWM does more than walk straight.** It solves 36 of the 132 tasks that walking straight fails. Random actions
   solve none of those.
+- **SADL+INTACT does better than walking straight, but no better than copying.** Its models have the best published
+  scores on [CLEAR-LeWM's tasks](#clear-lewms-protocols). Three that [SADL](https://github.com/zju3dv/SADL) released,
+  each trained on all four worlds with another seed, ran here on the 600 new tasks. All are clearly better than walking
+  straight (p < 0.001), but clearly worse than the lookup that sees images (p < 0.05). With SADL's own search around
+  what the model proposes, they do better, and are no longer clearly worse than that lookup.
 - **Harder goals do not rule out memory.** They bring walking straight down, but a lookup that sees true positions still
   solves almost everything. A position has only two coordinates, and 920,809 recorded frames leave no gaps.
 
@@ -82,8 +92,9 @@ Walking straight solves every task whose goal is in the same room.
 
 This does not show that the models memorise, or that they cannot plan. LeWM's paper calls Two-Room its simplest world
 and reports three others. But a score on Two-Room cannot tell planning from walking straight, or from memory. That holds
-for [CLEAR-LeWM's stricter tasks](#clear-lewms-protocols) too, whose goals are all in the other room. The full report is
-in [reports/tworoom.md](https://github.com/plouis01/wmaudit/blob/main/reports/tworoom.md).
+for [CLEAR-LeWM's stricter tasks](#clear-lewms-protocols) too, whose goals are all in the other room. Goals farther away
+can tell a model from walking straight, but still not from memory. The full report is in
+[reports/tworoom.md](https://github.com/plouis01/wmaudit/blob/main/reports/tworoom.md).
 
 ## Cube
 
@@ -785,6 +796,7 @@ the MIT licence as well:
 - `src/wmaudit/benchmarks/dmcontrol_reacher`: [the DeepMind Control
   Suite](https://github.com/google-deepmind/dm_control), under the Apache licence 2.0 instead
 - `tests/wm_eval`: wm-eval
+- `tests/intact.json`, made with the models and the planners of [SADL](https://github.com/zju3dv/SADL)
 
 The Two-Room, Cube, Push-T and Reacher scores were read from a figure in [LeWM's
 paper](https://arxiv.org/abs/2603.19312).
